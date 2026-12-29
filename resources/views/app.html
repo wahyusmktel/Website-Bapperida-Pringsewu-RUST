@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+        <title>{% if page.props.seoMeta is defined and page.props.seoMeta.title %}{{ page.props.seoMeta.title }}{% else %}BAPPERIDA Kabupaten Pringsewu - Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah{% endif %}</title>
+        <meta name="description" content="{% if page.props.seoMeta is defined and page.props.seoMeta.description %}{{ page.props.seoMeta.description }}{% else %}Portal resmi BAPPERIDA Kabupaten Pringsewu. Akses dokumen perencanaan daerah (RPJPD, RPJMD, RKPD), riset tematik, publikasi 6 bidang, indeks inovasi (IID), dan layanan aspirasi publik terpadu.{% endif %}">
+        <meta name="keywords" content="BAPPERIDA Pringsewu, Bappeda Pringsewu, Kabupaten Pringsewu, RPJMD Pringsewu, RKPD Pringsewu, Indeks Inovasi Daerah, Perencanaan Pembangunan Lampung, Satu Data Pringsewu, SPAN LAPOR Pringsewu">
+        <meta name="author" content="BAPPERIDA Pemerintah Kabupaten Pringsewu">
+        <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+        <meta name="theme-color" content="#024425">
+
+        <!-- Server-Side Open Graph & Twitter Card (WhatsApp, Facebook, Telegram, X Preview) -->
+        <meta property="og:site_name" content="BAPPERIDA Kabupaten Pringsewu">
+        <meta property="og:locale" content="id_ID">
+        <meta property="og:type" content="{% if page.props.seoMeta is defined and page.props.seoMeta.type %}{{ page.props.seoMeta.type }}{% else %}website{% endif %}">
+        <meta property="og:title" content="{% if page.props.seoMeta is defined and page.props.seoMeta.title %}{{ page.props.seoMeta.title }}{% else %}BAPPERIDA Kabupaten Pringsewu{% endif %}">
+        <meta property="og:description" content="{% if page.props.seoMeta is defined and page.props.seoMeta.description %}{{ page.props.seoMeta.description }}{% else %}Portal resmi Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah Kabupaten Pringsewu.{% endif %}">
+        {% if page.props.seoMeta is defined and page.props.seoMeta.url %}
+        <meta property="og:url" content="{{ page.props.seoMeta.url }}">
+        <link rel="canonical" href="{{ page.props.seoMeta.url }}">
+        {% endif %}
+        <meta property="og:image" content="{% if page.props.seoMeta is defined and page.props.seoMeta.image %}{{ page.props.seoMeta.image }}{% else %}/images/hero/hero_welcome_arch.jpg{% endif %}">
+        <meta property="og:image:width" content="1200">
+        <meta property="og:image:height" content="630">
+        <meta name="twitter:card" content="summary_large_image">
+        <meta name="twitter:title" content="{% if page.props.seoMeta is defined and page.props.seoMeta.title %}{{ page.props.seoMeta.title }}{% else %}BAPPERIDA Kabupaten Pringsewu{% endif %}">
+        <meta name="twitter:description" content="{% if page.props.seoMeta is defined and page.props.seoMeta.description %}{{ page.props.seoMeta.description }}{% else %}Portal resmi Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah Kabupaten Pringsewu.{% endif %}">
+        <meta name="twitter:image" content="{% if page.props.seoMeta is defined and page.props.seoMeta.image %}{{ page.props.seoMeta.image }}{% else %}/images/hero/hero_welcome_arch.jpg{% endif %}">
+
+        <!-- Official Favicon Kabupaten Pringsewu -->
+        <link rel="icon" type="image/png" sizes="32x32" href="/images/logo_pringsewu.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="/images/logo_pringsewu.png">
+        <link rel="apple-touch-icon" sizes="180x180" href="/images/logo_pringsewu.png">
+        <link rel="shortcut icon" href="/images/logo_pringsewu.png">
+
+        <!-- Plus Jakarta Sans (Official Typography) -->
+        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap">
+
+        {{ vite("resources/css/app.css", "resources/js/app.ts", "resources/js/pages/" ~ page.component ~ ".vue") }}
+        {{ inertia_head }}
+    </head>
+    <body class="font-sans antialiased text-slate-800 bg-slate-50">
+        {{ inertia }}
+    </body>
+</html>
