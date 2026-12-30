@@ -72,7 +72,7 @@ pub async fn visi_misi() -> laravel::Result<Page> {
 }
 
 pub async fn struktur_organisasi() -> laravel::Result<Page> {
-    OrganizationNode::seed_defaults_if_empty().await?;
+    OrganizationNode::sync_with_employees().await?;
     let nodes = OrganizationNode::query()
         .filter(OrganizationNode::deleted_at.is_null() & OrganizationNode::is_active.eq(true))
         .order_by(OrganizationNode::sort_order.asc())
@@ -112,6 +112,7 @@ pub async fn tupoksi() -> laravel::Result<Page> {
 }
 
 pub async fn pejabat() -> laravel::Result<Page> {
+    OrganizationNode::sync_with_employees().await?;
     OrganizationNode::enrich_official_profiles_if_missing().await?;
     let raw_nodes = OrganizationNode::query()
         .filter(OrganizationNode::deleted_at.is_null() & OrganizationNode::is_active.eq(true))
@@ -162,7 +163,7 @@ pub async fn pejabat() -> laravel::Result<Page> {
 }
 
 pub async fn statistik_pegawai() -> laravel::Result<Page> {
-    Employee::seed_defaults_if_empty().await?;
+    OrganizationNode::sync_with_employees().await?;
     let employees = Employee::query()
         .filter(Employee::deleted_at.is_null() & Employee::is_active.eq(true))
         .order_by(Employee::sort_order.asc())

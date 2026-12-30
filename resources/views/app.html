@@ -5,30 +5,60 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
 
-        <title>{% if page.props.seoMeta is defined and page.props.seoMeta.title %}{{ page.props.seoMeta.title }}{% else %}BAPPERIDA Kabupaten Pringsewu - Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah{% endif %}</title>
-        <meta name="description" content="{% if page.props.seoMeta is defined and page.props.seoMeta.description %}{{ page.props.seoMeta.description }}{% else %}Portal resmi BAPPERIDA Kabupaten Pringsewu. Akses dokumen perencanaan daerah (RPJPD, RPJMD, RKPD), riset tematik, publikasi 6 bidang, indeks inovasi (IID), dan layanan aspirasi publik terpadu.{% endif %}">
-        <meta name="keywords" content="BAPPERIDA Pringsewu, Bappeda Pringsewu, Kabupaten Pringsewu, RPJMD Pringsewu, RKPD Pringsewu, Indeks Inovasi Daerah, Perencanaan Pembangunan Lampung, Satu Data Pringsewu, SPAN LAPOR Pringsewu">
+        <title>{% if page.props.seoMeta is defined and page.props.seoMeta.title %}{{ page.props.seoMeta.title }}{% elif page.props.siteSeo is defined and page.props.siteSeo.site_title %}{{ page.props.siteSeo.site_title }}{% else %}BAPPERIDA Kabupaten Pringsewu - Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah{% endif %}</title>
+        <meta name="description" content="{% if page.props.seoMeta is defined and page.props.seoMeta.description %}{{ page.props.seoMeta.description }}{% elif page.props.siteSeo is defined and page.props.siteSeo.meta_description %}{{ page.props.siteSeo.meta_description }}{% else %}Portal resmi BAPPERIDA Kabupaten Pringsewu. Akses dokumen perencanaan daerah (RPJPD, RPJMD, RKPD), riset tematik, publikasi 6 bidang, indeks inovasi (IID), dan layanan aspirasi publik terpadu.{% endif %}">
+        <meta name="keywords" content="{% if page.props.siteSeo is defined and page.props.siteSeo.meta_keywords %}{{ page.props.siteSeo.meta_keywords }}{% else %}BAPPERIDA Pringsewu, Bappeda Pringsewu, Kabupaten Pringsewu, RPJMD Pringsewu, RKPD Pringsewu, Indeks Inovasi Daerah, Perencanaan Pembangunan Lampung, Satu Data Pringsewu, SPAN LAPOR Pringsewu{% endif %}">
         <meta name="author" content="BAPPERIDA Pemerintah Kabupaten Pringsewu">
-        <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+        <meta name="robots" content="{% if page.props.siteSeo is defined and page.props.siteSeo.robots_policy %}{{ page.props.siteSeo.robots_policy }}{% else %}index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1{% endif %}">
         <meta name="theme-color" content="#024425">
+        {% if page.props.siteSeo is defined and page.props.siteSeo.google_site_verification %}
+        <meta name="google-site-verification" content="{{ page.props.siteSeo.google_site_verification }}">
+        {% endif %}
+        {% if page.props.siteSeo is defined and page.props.siteSeo.bing_site_verification %}
+        <meta name="msvalidate.01" content="{{ page.props.siteSeo.bing_site_verification }}">
+        {% endif %}
 
         <!-- Server-Side Open Graph & Twitter Card (WhatsApp, Facebook, Telegram, X Preview) -->
-        <meta property="og:site_name" content="BAPPERIDA Kabupaten Pringsewu">
+        <meta property="og:site_name" content="{% if page.props.siteSeo is defined and page.props.siteSeo.og_site_name %}{{ page.props.siteSeo.og_site_name }}{% else %}BAPPERIDA Kabupaten Pringsewu{% endif %}">
         <meta property="og:locale" content="id_ID">
         <meta property="og:type" content="{% if page.props.seoMeta is defined and page.props.seoMeta.type %}{{ page.props.seoMeta.type }}{% else %}website{% endif %}">
-        <meta property="og:title" content="{% if page.props.seoMeta is defined and page.props.seoMeta.title %}{{ page.props.seoMeta.title }}{% else %}BAPPERIDA Kabupaten Pringsewu{% endif %}">
-        <meta property="og:description" content="{% if page.props.seoMeta is defined and page.props.seoMeta.description %}{{ page.props.seoMeta.description }}{% else %}Portal resmi Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah Kabupaten Pringsewu.{% endif %}">
+        <meta property="og:title" content="{% if page.props.seoMeta is defined and page.props.seoMeta.title %}{{ page.props.seoMeta.title }}{% elif page.props.siteSeo is defined and page.props.siteSeo.og_title %}{{ page.props.siteSeo.og_title }}{% else %}BAPPERIDA Kabupaten Pringsewu{% endif %}">
+        <meta property="og:description" content="{% if page.props.seoMeta is defined and page.props.seoMeta.description %}{{ page.props.seoMeta.description }}{% elif page.props.siteSeo is defined and page.props.siteSeo.og_description %}{{ page.props.siteSeo.og_description }}{% else %}Portal resmi Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah Kabupaten Pringsewu.{% endif %}">
         {% if page.props.seoMeta is defined and page.props.seoMeta.url %}
         <meta property="og:url" content="{{ page.props.seoMeta.url }}">
         <link rel="canonical" href="{{ page.props.seoMeta.url }}">
+        {% elif page.props.siteSeo is defined and page.props.siteSeo.canonical_base_url %}
+        <meta property="og:url" content="{{ page.props.siteSeo.canonical_base_url }}">
+        <link rel="canonical" href="{{ page.props.siteSeo.canonical_base_url }}">
         {% endif %}
-        <meta property="og:image" content="{% if page.props.seoMeta is defined and page.props.seoMeta.image %}{{ page.props.seoMeta.image }}{% else %}/images/hero/hero_welcome_arch.jpg{% endif %}">
+        <meta property="og:image" content="{% if page.props.seoMeta is defined and page.props.seoMeta.image %}{{ page.props.seoMeta.image }}{% elif page.props.siteSeo is defined and page.props.siteSeo.og_image_path %}{{ page.props.siteSeo.og_image_path }}{% else %}/images/hero/hero_welcome_arch.jpg{% endif %}">
         <meta property="og:image:width" content="1200">
         <meta property="og:image:height" content="630">
-        <meta name="twitter:card" content="summary_large_image">
-        <meta name="twitter:title" content="{% if page.props.seoMeta is defined and page.props.seoMeta.title %}{{ page.props.seoMeta.title }}{% else %}BAPPERIDA Kabupaten Pringsewu{% endif %}">
-        <meta name="twitter:description" content="{% if page.props.seoMeta is defined and page.props.seoMeta.description %}{{ page.props.seoMeta.description }}{% else %}Portal resmi Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah Kabupaten Pringsewu.{% endif %}">
-        <meta name="twitter:image" content="{% if page.props.seoMeta is defined and page.props.seoMeta.image %}{{ page.props.seoMeta.image }}{% else %}/images/hero/hero_welcome_arch.jpg{% endif %}">
+        <meta name="twitter:card" content="{% if page.props.siteSeo is defined and page.props.siteSeo.twitter_card %}{{ page.props.siteSeo.twitter_card }}{% else %}summary_large_image{% endif %}">
+        <meta name="twitter:title" content="{% if page.props.seoMeta is defined and page.props.seoMeta.title %}{{ page.props.seoMeta.title }}{% elif page.props.siteSeo is defined and page.props.siteSeo.og_title %}{{ page.props.siteSeo.og_title }}{% else %}BAPPERIDA Kabupaten Pringsewu{% endif %}">
+        <meta name="twitter:description" content="{% if page.props.seoMeta is defined and page.props.seoMeta.description %}{{ page.props.seoMeta.description }}{% elif page.props.siteSeo is defined and page.props.siteSeo.og_description %}{{ page.props.siteSeo.og_description }}{% else %}Portal resmi Badan Perencanaan Pembangunan, Riset dan Inovasi Daerah Kabupaten Pringsewu.{% endif %}">
+        <meta name="twitter:image" content="{% if page.props.seoMeta is defined and page.props.seoMeta.image %}{{ page.props.seoMeta.image }}{% elif page.props.siteSeo is defined and page.props.siteSeo.og_image_path %}{{ page.props.siteSeo.og_image_path }}{% else %}/images/hero/hero_welcome_arch.jpg{% endif %}">
+
+        <!-- JSON-LD GovernmentOrganization (Dinamis dari Pengaturan SEO) -->
+        {% if page.props.siteSeo is defined %}
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@type": "GovernmentOrganization",
+            "name": "{{ page.props.siteSeo.organization_name }}",
+            "alternateName": "{{ page.props.siteSeo.organization_alt_name }}",
+            "url": "{{ page.props.siteSeo.canonical_base_url }}",
+            "logo": "{{ page.props.siteSeo.canonical_base_url }}/images/logo_pringsewu.png",
+            "address": {
+                "@type": "PostalAddress",
+                "streetAddress": "{{ page.props.siteSeo.organization_address }}",
+                "addressLocality": "Pringsewu",
+                "addressRegion": "Lampung",
+                "addressCountry": "ID"
+            }
+        }
+        </script>
+        {% endif %}
 
         <!-- Official Favicon Kabupaten Pringsewu -->
         <link rel="icon" type="image/png" sizes="32x32" href="/images/logo_pringsewu.png">

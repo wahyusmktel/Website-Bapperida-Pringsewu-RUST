@@ -1,6 +1,7 @@
 pub mod admin_account;
 pub mod admin_achievements;
 pub mod admin_agendas;
+pub mod admin_audit_trail;
 pub mod admin_auth;
 pub mod admin_awards;
 pub mod admin_comments;
@@ -27,6 +28,7 @@ pub mod admin_research;
 pub mod admin_running_texts;
 pub mod admin_sdgs;
 pub mod admin_search_audit;
+pub mod admin_seo;
 pub mod admin_shortcuts;
 pub mod admin_spm;
 pub mod admin_stunting;

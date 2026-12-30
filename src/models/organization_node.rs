@@ -3,9 +3,12 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde_json::json;
 
+use crate::models::Employee;
+
 #[model]
 pub struct OrganizationNode {
     pub id: Uuid,
+    pub employee_id: Option<Uuid>,
     pub unit_code: String,
     pub level_type: String,
     pub position_title: String,
@@ -310,4 +313,142 @@ impl OrganizationNode {
 
         Ok(())
     }
+
+    /// Integrasi 1 Sumber Data Pokok:
+    /// Menghubungkan record OrganizationNode existing ke tabel `employees` via `employee_id`,
+    /// menyalin NIP yang sudah ada di pejabat ke data pokok pegawai (jika masih kosong),
+    /// dan melengkapi pangkat/golongan pada node dari data pokok pegawai.
+    pub async fn sync_with_employees() -> laravel::Result<()> {
+        Employee::seed_defaults_if_empty().await?;
+        Self::seed_defaults_if_empty().await?;
+
+        let mut nodes = Self::query()
+            .filter(Self::deleted_at.is_null())
+            .order_by(Self::sort_order.asc())
+            .get()
+            .await?;
+
+        let needs_link = nodes.iter().any(|n| n.employee_id.is_none());
+        if !needs_link {
+            return Ok(());
+        }
+
+        let mut employees = Employee::query()
+            .filter(Employee::deleted_at.is_null())
+            .order_by(Employee::sort_order.asc())
+            .get()
+            .await?;
+
+        for node in &mut nodes {
+            if node.employee_id.is_some() {
+                continue;
+            }
+            let node_core = normalize_person_core_name(&node.official_name);
+            if node_core.is_empty() {
+                continue;
+            }
+
+            if let Some(emp) = employees.iter_mut().find(|e| {
+                let emp_core = normalize_person_core_name(&e.name);
+                names_match(&node_core, &emp_core)
+            }) {
+                let emp_id = emp.id;
+                let emp_rank = emp.rank_grade.trim().to_owned();
+                let node_nip = node.nip.trim().to_owned();
+
+                // Backfill NIP dari Pejabat/SOTK ke Data Pokok Pegawai jika belum terisi
+                let emp_missing_nip = emp
+                    .nip
+                    .as_deref()
+                    .map(|s| s.trim().is_empty())
+                    .unwrap_or(true);
+                if emp_missing_nip && !node_nip.is_empty() {
+                    update!(*emp {
+                        nip: Some(node_nip),
+                    })
+                    .await?;
+                }
+
+                // Hubungkan node ke employee_id & lengkapi rank_grade jika masih kosong
+                let next_rank = node.rank_grade.clone().or_else(|| {
+                    if emp_rank.is_empty() {
+                        None
+                    } else {
+                        Some(emp_rank)
+                    }
+                });
+
+                update!(*node {
+                    employee_id: Some(emp_id),
+                    rank_grade: next_rank,
+                })
+                .await?;
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Sinkronisasi otomatis: saat identitas pokok pegawai diubah di `/admin/profil/statistik-pegawai`,
+    /// semua posisi pada Struktur Organisasi & Profil Pejabat yang terhubung otomatis diperbarui.
+    pub async fn sync_from_employee(
+        emp: &Employee,
+        updated_by: Option<Uuid>,
+    ) -> laravel::Result<()> {
+        let mut linked_nodes = Self::query()
+            .filter(Self::deleted_at.is_null() & Self::employee_id.eq(Some(emp.id)))
+            .get()
+            .await?;
+
+        let synced_nip = emp.nip.clone().unwrap_or_default();
+        let synced_rank = {
+            let trimmed = emp.rank_grade.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed.to_owned())
+            }
+        };
+
+        for node in &mut linked_nodes {
+            update!(*node {
+                official_name: emp.name.clone(),
+                nip: synced_nip.clone(),
+                rank_grade: synced_rank.clone(),
+                updated_by,
+            })
+            .await?;
+        }
+
+        Ok(())
+    }
+}
+
+fn normalize_person_core_name(raw: &str) -> String {
+    let before_comma = raw.split(',').next().unwrap_or(raw);
+    let cleaned = before_comma
+        .replace('.', " ")
+        .to_ascii_lowercase();
+    let prefixes = ["dr", "ir", "h", "hj", "drs", "dra", "prof"];
+    let tokens: Vec<&str> = cleaned
+        .split_whitespace()
+        .skip_while(|t| prefixes.contains(t))
+        .collect();
+    tokens.join(" ")
+}
+
+fn names_match(a: &str, b: &str) -> bool {
+    if a == b {
+        return true;
+    }
+    // Tangani perbedaan tipis ejaan huruf terakhir seperti "siti rahmah" vs "siti rahma"
+    let a_words: Vec<&str> = a.split_whitespace().collect();
+    let b_words: Vec<&str> = b.split_whitespace().collect();
+    if a_words.len() != b_words.len() || a_words.is_empty() {
+        return false;
+    }
+    a_words.iter().zip(b_words.iter()).all(|(wa, wb)| {
+        wa == wb
+            || (wa.len() >= 4 && wb.len() >= 4 && (wa.starts_with(wb) || wb.starts_with(wa)))
+    })
 }

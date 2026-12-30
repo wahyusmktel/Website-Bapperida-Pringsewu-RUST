@@ -191,8 +191,8 @@ const navGroups: NavGroup[] = [
             { name: 'Manajemen Pengguna', href: '/admin/pengguna', icon: UserCog },
             { name: 'Identitas Operator & Kontak', href: '/admin/identitas-operator', icon: Users },
             { name: 'Ticket Komunikasi', href: '/admin/ticket', icon: Inbox, badge: 'BARU' },
-            { name: 'Pengaturan SEO', href: '#', icon: Search },
-            { name: 'Audit Trail', href: '#', icon: ShieldCheck },
+            { name: 'Pengaturan SEO', href: '/admin/seo', icon: Search },
+            { name: 'Audit Trail', href: '/admin/audit-trail', icon: ShieldCheck },
             { name: 'Analisa & Audit Pencarian', href: '/admin/audit-pencarian', icon: Search },
         ],
     },
@@ -777,15 +777,17 @@ onUnmounted(() => {
                         </span>
 
                         <!-- Circle Profile Avatar -->
-                        <span class="relative w-10 h-10 rounded-full bg-[#024425] hover:bg-[#006c3a] text-white font-extrabold text-xs flex items-center justify-center ring-2 ring-emerald-700/20 transition-colors shadow-xs overflow-hidden">
-                            <img
-                                v-if="authUser?.avatar_path"
-                                :src="authUser.avatar_path"
-                                :alt="authUser?.name || 'Profil'"
-                                class="w-full h-full object-cover"
-                            />
-                            <span v-else>{{ userInitials }}</span>
-                            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white" />
+                        <span class="relative inline-flex shrink-0">
+                            <span class="w-10 h-10 rounded-full bg-[#024425] hover:bg-[#006c3a] text-white font-extrabold text-xs flex items-center justify-center ring-2 ring-emerald-700/20 transition-colors shadow-xs overflow-hidden">
+                                <img
+                                    v-if="authUser?.avatar_path"
+                                    :src="authUser.avatar_path"
+                                    :alt="authUser?.name || 'Profil'"
+                                    class="w-full h-full object-cover"
+                                />
+                                <span v-else>{{ userInitials }}</span>
+                            </span>
+                            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white z-10" />
                         </span>
                     </button>
 

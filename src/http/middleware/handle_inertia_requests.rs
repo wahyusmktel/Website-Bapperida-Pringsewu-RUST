@@ -39,6 +39,8 @@ impl inertia::Middleware for HandleInertiaRequests {
                 site_settings.as_ref(),
             );
 
+        let site_seo = crate::http::handlers::admin_seo::load_seo_config(site_settings.as_ref());
+
         let running_texts = RunningText::query()
             .filter(RunningText::deleted_at.is_null() & RunningText::is_active.eq(true))
             .order_by(RunningText::sort_order.asc())
@@ -53,6 +55,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             siteSettings => site_settings,
             footerConfig => footer_config,
             headerTheme => header_theme,
+            siteSeo => site_seo,
             runningTexts => running_texts,
             status,
         })

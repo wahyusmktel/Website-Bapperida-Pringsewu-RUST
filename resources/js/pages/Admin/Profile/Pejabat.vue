@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AdminLayout, { type BreadcrumbItem } from '@/layouts/AdminLayout.vue';
+import EmployeeSearchSelect from '@/components/EmployeeSearchSelect.vue';
 import { notify } from '@/lib/toast';
 import {
     Users,
@@ -17,6 +18,7 @@ import {
 
 interface OfficialItem {
     id: string;
+    employee_id: string | null;
     unit_code: string;
     level_type: string;
     position_title: string;
@@ -32,11 +34,21 @@ interface OfficialItem {
     is_active: boolean;
 }
 
-interface Props {
-    officials: OfficialItem[];
+interface EmployeeOption {
+    id: string;
+    name: string;
+    nip: string | null;
+    rank_grade: string;
+    position: string;
+    category: string;
 }
 
-defineProps<Props>();
+interface Props {
+    officials: OfficialItem[];
+    employees: EmployeeOption[];
+}
+
+const props = defineProps<Props>();
 
 const breadcrumbs: BreadcrumbItem[] = [
     { label: 'Admin', href: '/admin/dashboard' },
@@ -49,6 +61,7 @@ const photoPreview = ref<string | null>(null);
 const photoInputRef = ref<HTMLInputElement | null>(null);
 
 const form = useForm({
+    employee_id: '',
     official_name: '',
     nip: '',
     position_title: '',
@@ -61,13 +74,27 @@ const form = useForm({
     photo_file: null as File | null,
 });
 
+const onSelectEmployee = () => {
+    const emp = props.employees.find((e) => e.id === form.employee_id);
+    if (!emp) return;
+    form.official_name = emp.name;
+    form.nip = emp.nip || '';
+    form.rank_grade = emp.rank_grade || '';
+};
+
 const openEdit = (item: OfficialItem) => {
     editingItem.value = item;
-    form.official_name = item.official_name;
-    form.nip = item.nip;
+    const matched = item.employee_id
+        ? props.employees.find((e) => e.id === item.employee_id)
+        : props.employees.find(
+              (e) => e.name.trim().toLowerCase() === item.official_name.trim().toLowerCase()
+          );
+    form.employee_id = matched?.id || item.employee_id || '';
+    form.official_name = matched?.name || item.official_name;
+    form.nip = matched?.nip || item.nip || '';
     form.position_title = item.position_title;
     form.full_unit_name = item.full_unit_name;
-    form.rank_grade = item.rank_grade ?? '';
+    form.rank_grade = matched?.rank_grade || item.rank_grade || '';
     form.role_category = item.role_category ?? '';
     form.scope_summary = item.scope_summary ?? '';
     form.education_lines = (item.education ?? []).join('\n');
@@ -155,6 +182,31 @@ const submit = () => {
                 </div>
 
                 <form @submit.prevent="submit" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Integrasi Data Pokok Pegawai -->
+                    <div class="md:col-span-2 bg-emerald-50/70 border border-emerald-200/80 rounded-md p-3.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                            <label class="block text-xs font-extrabold text-[#024425]">
+                                Pegawai Pengampu Jabatan (Sumber: Data Pokok Statistik Pegawai)
+                            </label>
+                            <Link
+                                href="/admin/profil/statistik-pegawai"
+                                class="text-[11px] font-bold text-[#006c3a] hover:underline"
+                            >
+                                Edit Identitas / NIP / Pangkat di Statistik Pegawai →
+                            </Link>
+                        </div>
+                        <EmployeeSearchSelect
+                            v-model="form.employee_id"
+                            :employees="employees"
+                            subtitle-mode="rank"
+                            placeholder="-- Pilih Pegawai dari Data Pokok --"
+                            @select="onSelectEmployee"
+                        />
+                        <p class="mt-1.5 text-[11px] text-slate-600">
+                            Nama, NIP, dan Pangkat/Golongan otomatis diambil dari <strong class="text-[#024425]">Statistik Pegawai</strong>. Halaman ini khusus melengkapi foto resmi, riwayat pendidikan, dan pengalaman jabatan.
+                        </p>
+                    </div>
+
                     <!-- Upload Foto Resmi -->
                     <div class="md:col-span-2 flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-sm bg-slate-50 border border-slate-200">
                         <div class="w-20 h-24 rounded-sm border border-slate-300 bg-white overflow-hidden flex items-center justify-center shrink-0">
@@ -175,12 +227,20 @@ const submit = () => {
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap &amp; Gelar *</label>
-                        <input v-model="form.official_name" type="text" required class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-bold outline-none focus:border-[#006c3a]" />
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap &amp; Gelar (Data Pokok)</label>
+                        <input v-model="form.official_name" type="text" readonly class="w-full px-3 py-2.5 rounded-md border border-slate-200 bg-slate-100 text-slate-600 text-xs font-bold outline-none cursor-not-allowed" />
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">NIP Resmi</label>
-                        <input v-model="form.nip" type="text" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-mono outline-none focus:border-[#006c3a]" />
+                        <label class="block text-xs font-bold text-slate-700 mb-1">NIP Resmi (Data Pokok)</label>
+                        <input v-model="form.nip" type="text" readonly class="w-full px-3 py-2.5 rounded-md border border-slate-200 bg-slate-100 text-slate-600 text-xs font-mono outline-none cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Pangkat / Golongan (Data Pokok)</label>
+                        <input v-model="form.rank_grade" type="text" readonly placeholder="Otomatis dari Statistik Pegawai" class="w-full px-3 py-2.5 rounded-md border border-slate-200 bg-slate-100 text-slate-600 text-xs font-mono outline-none cursor-not-allowed" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Kategori Peran</label>
+                        <input v-model="form.role_category" type="text" placeholder="Pimpinan Tinggi Pratama / Pejabat Administrator" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs outline-none focus:border-[#006c3a]" />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Label Jabatan SOTK *</label>
@@ -189,14 +249,6 @@ const submit = () => {
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Nama Unit Kerja / Jabatan Lengkap</label>
                         <input v-model="form.full_unit_name" type="text" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs outline-none focus:border-[#006c3a]" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Pangkat / Golongan (Opsional)</label>
-                        <input v-model="form.rank_grade" type="text" placeholder="Pembina Tingkat I (IV/b)" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs outline-none focus:border-[#006c3a]" />
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Kategori Peran</label>
-                        <input v-model="form.role_category" type="text" placeholder="Pimpinan Tinggi Pratama / Pejabat Administrator" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs outline-none focus:border-[#006c3a]" />
                     </div>
                     <div class="md:col-span-2">
                         <label class="block text-xs font-bold text-slate-700 mb-1">Fokus Substansi / Ringkasan Tugas</label>

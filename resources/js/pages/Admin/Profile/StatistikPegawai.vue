@@ -159,7 +159,7 @@ const deleteItem = async (item: EmployeeItem) => {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                     <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#006c3a]">
-                        Pengelolaan Daftar Nominatif ASN &amp; PPPK
+                        Data Pokok Pegawai — Sumber Tunggal Profil Pejabat &amp; Struktur Organisasi
                     </span>
                     <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">
                         Manajemen Data &amp; Statistik Pegawai ({{ employees.length }})

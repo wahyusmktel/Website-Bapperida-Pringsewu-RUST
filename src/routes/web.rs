@@ -4,12 +4,12 @@ use laravel::prelude::*;
 
 use crate::http::middleware::require_super_admin;
 use crate::http::handlers::{
-    admin_account, admin_achievements, admin_agendas, admin_auth, admin_awards, admin_comments, admin_dashboard,
+    admin_account, admin_achievements, admin_agendas, admin_audit_trail, admin_auth, admin_awards, admin_comments, admin_dashboard,
     admin_data_popup, admin_documents, admin_footer, admin_gis, admin_header_theme, admin_hero_slides, admin_home_stats,
     admin_ikm, admin_layanan, admin_loader, admin_musrenbang,
     admin_national_priorities, admin_news, admin_podcasts, admin_potentials, admin_poverty,
     admin_priorities, admin_profile, admin_research, admin_running_texts, admin_sdgs,
-    admin_search_audit, admin_shortcuts, admin_spm, admin_stunting, admin_tickets, admin_topbar, admin_users,
+    admin_search_audit, admin_seo, admin_shortcuts, admin_spm, admin_stunting, admin_tickets, admin_topbar, admin_users,
     portal,
     public_achievements, public_agendas, public_awards, public_documents, public_gis, public_ikm,
     public_musrenbang, public_national_priorities, public_news, public_podcasts,
@@ -19,6 +19,8 @@ use crate::http::handlers::{
 
 pub fn routes(route: &mut Router) {
     route.get("/", portal::home);
+    route.get("/sitemap.xml", admin_seo::sitemap_xml);
+    route.get("/robots.txt", admin_seo::robots_txt);
 
     // Pencarian Global & Live Search API (Google-style)
     route.get("/pencarian", public_search::index);
@@ -591,6 +593,14 @@ pub fn routes(route: &mut Router) {
             route.get("/audit-pencarian", admin_search_audit::index);
             route.get("/audit-pencarian/export-excel", admin_search_audit::export_excel);
             route.delete("/audit-pencarian/{search_log}", admin_search_audit::destroy);
+
+            // Audit Trail Keamanan ISO (Paginasi + Filter + Export Excel)
+            route.get("/audit-trail", admin_audit_trail::index);
+            route.get("/audit-trail/export-excel", admin_audit_trail::export_excel);
+
+            // Pengaturan SEO, Open Graph & Sitemap
+            route.get("/seo", admin_seo::edit);
+            route.post("/seo", admin_seo::update_settings);
             });
         });
     });

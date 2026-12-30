@@ -350,6 +350,8 @@ pub async fn update_visi_misi(
 #[laravel::input]
 #[validate(authenticated)]
 pub struct OrganizationNodeInput {
+    #[serde(default)]
+    pub employee_id: Option<String>,
     #[validate(required, min_length(2), max_length(40))]
     pub unit_code: String,
     #[validate(required, min_length(3), max_length(30))]
@@ -358,10 +360,10 @@ pub struct OrganizationNodeInput {
     pub position_title: String,
     #[serde(default)]
     pub full_unit_name: String,
-    #[validate(required, min_length(3), max_length(160))]
-    pub official_name: String,
     #[serde(default)]
-    pub nip: String,
+    pub official_name: Option<String>,
+    #[serde(default)]
+    pub nip: Option<String>,
     #[serde(default)]
     pub is_functional: bool,
     #[serde(default)]
@@ -373,8 +375,7 @@ pub struct OrganizationNodeInput {
 }
 
 pub async fn index_struktur() -> laravel::Result<Page> {
-    OrganizationNode::seed_defaults_if_empty().await?;
-    Employee::seed_defaults_if_empty().await?;
+    OrganizationNode::sync_with_employees().await?;
     let nodes = OrganizationNode::query()
         .filter(OrganizationNode::deleted_at.is_null())
         .order_by(OrganizationNode::sort_order.asc())
@@ -399,6 +400,19 @@ pub async fn index_struktur() -> laravel::Result<Page> {
     ))
 }
 
+async fn resolve_employee_by_id(raw_id: Option<&str>) -> laravel::Result<Option<Employee>> {
+    let Some(id_str) = raw_id.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let Ok(uid) = laravel::str::Uuid::parse_str(id_str) else {
+        return Ok(None);
+    };
+    Employee::query()
+        .filter(Employee::id.eq(uid) & Employee::deleted_at.is_null())
+        .first()
+        .await
+}
+
 pub async fn store_org_node(
     Authenticated(user): Authenticated<User>,
     req: ValidRequest<OrganizationNodeInput>,
@@ -406,15 +420,37 @@ pub async fn store_org_node(
     let (form, request) = req.into_parts();
     let level_type = normalize_org_level(&form.level_type);
     let title = sanitize(&form.position_title, 160);
-    let official_name = sanitize(&form.official_name, 160);
+
+    let linked_emp = resolve_employee_by_id(form.employee_id.as_deref()).await?;
+    let (employee_id, official_name, nip, rank_grade) = if let Some(emp) = linked_emp {
+        (
+            Some(emp.id),
+            emp.name,
+            emp.nip.unwrap_or_default(),
+            Some(emp.rank_grade).filter(|s| !s.trim().is_empty()),
+        )
+    } else {
+        let fallback_name = sanitize(form.official_name.as_deref().unwrap_or(""), 160);
+        if fallback_name.len() < 2 {
+            invalid!(employee_id => "Pilih pegawai dari Data Pokok Statistik Pegawai terlebih dahulu.");
+        }
+        (
+            None,
+            fallback_name,
+            sanitize(form.nip.as_deref().unwrap_or(""), 40),
+            None,
+        )
+    };
 
     let created = create!(OrganizationNode {
+        employee_id,
         unit_code: sanitize(&form.unit_code, 40).to_ascii_uppercase(),
         level_type: level_type.to_owned(),
         position_title: title.clone(),
         full_unit_name: sanitize(&form.full_unit_name, 200),
         official_name: official_name.clone(),
-        nip: sanitize(&form.nip, 40),
+        nip,
+        rank_grade,
         is_functional: form.is_functional,
         has_functional_group: form.has_functional_group,
         sort_order: form.sort_order.clamp(0, 999),
@@ -429,7 +465,7 @@ pub async fn store_org_node(
         &user,
         "org_node.created",
         format!("Menambahkan posisi Struktur Organisasi \"{title}\" ({official_name})."),
-        Some(json!({ "id": created.id, "level_type": level_type })),
+        Some(json!({ "id": created.id, "level_type": level_type, "employee_id": employee_id })),
     )
     .await;
 
@@ -449,15 +485,39 @@ pub async fn update_org_node(
     let id = organization_node.id;
     let level_type = normalize_org_level(&form.level_type);
     let title = sanitize(&form.position_title, 160);
-    let official_name = sanitize(&form.official_name, 160);
+
+    let linked_emp = resolve_employee_by_id(form.employee_id.as_deref()).await?;
+    let (employee_id, official_name, nip, rank_grade) = if let Some(emp) = linked_emp {
+        (
+            Some(emp.id),
+            emp.name,
+            emp.nip.unwrap_or_default(),
+            Some(emp.rank_grade).filter(|s| !s.trim().is_empty()),
+        )
+    } else {
+        let fallback_name = sanitize(
+            form.official_name
+                .as_deref()
+                .unwrap_or(&organization_node.official_name),
+            160,
+        );
+        (
+            organization_node.employee_id,
+            fallback_name,
+            sanitize(form.nip.as_deref().unwrap_or(&organization_node.nip), 40),
+            organization_node.rank_grade.clone(),
+        )
+    };
 
     update!(organization_node {
+        employee_id,
         unit_code: sanitize(&form.unit_code, 40).to_ascii_uppercase(),
         level_type: level_type.to_owned(),
         position_title: title.clone(),
         full_unit_name: sanitize(&form.full_unit_name, 200),
         official_name: official_name.clone(),
-        nip: sanitize(&form.nip, 40),
+        nip,
+        rank_grade,
         is_functional: form.is_functional,
         has_functional_group: form.has_functional_group,
         sort_order: form.sort_order.clamp(0, 999),
@@ -471,7 +531,7 @@ pub async fn update_org_node(
         &user,
         "org_node.updated",
         format!("Memperbarui posisi Struktur Organisasi \"{title}\" ({official_name})."),
-        Some(json!({ "id": id, "level_type": level_type })),
+        Some(json!({ "id": id, "level_type": level_type, "employee_id": employee_id })),
     )
     .await;
 
@@ -690,14 +750,16 @@ const MAX_PEJABAT_PHOTO_BYTES: u64 = 4 * 1024 * 1024;
 #[laravel::input]
 #[validate(authenticated)]
 pub struct UpdateOfficialProfileInput {
-    #[validate(required, min_length(3), max_length(160))]
-    pub official_name: String,
     #[serde(default)]
-    pub nip: String,
+    pub employee_id: Option<String>,
+    #[serde(default)]
+    pub official_name: Option<String>,
+    #[serde(default)]
+    pub nip: Option<String>,
     #[validate(required, min_length(3), max_length(160))]
     pub position_title: String,
     #[serde(default)]
-    pub full_unit_name: String,
+    pub full_unit_name: Option<String>,
     #[serde(default)]
     pub rank_grade: Option<String>,
     #[serde(default)]
@@ -713,11 +775,20 @@ pub struct UpdateOfficialProfileInput {
 }
 
 pub async fn index_pejabat() -> laravel::Result<Page> {
+    OrganizationNode::sync_with_employees().await?;
     OrganizationNode::enrich_official_profiles_if_missing().await?;
     let raw_nodes = OrganizationNode::query()
         .filter(OrganizationNode::deleted_at.is_null())
         .order_by(OrganizationNode::sort_order.asc())
         .order_by(OrganizationNode::created_at.asc())
+        .get()
+        .await?;
+
+    let employees = Employee::query()
+        .filter(Employee::deleted_at.is_null())
+        .filter(Employee::is_active.eq(true))
+        .order_by(Employee::sort_order.asc())
+        .order_by(Employee::name.asc())
         .get()
         .await?;
 
@@ -737,6 +808,7 @@ pub async fn index_pejabat() -> laravel::Result<Page> {
 
             json!({
                 "id": n.id,
+                "employee_id": n.employee_id,
                 "unit_code": n.unit_code,
                 "level_type": n.level_type,
                 "position_title": n.position_title,
@@ -758,6 +830,7 @@ pub async fn index_pejabat() -> laravel::Result<Page> {
         "Admin/Profile/Pejabat",
         props! {
             officials,
+            employees,
         },
     ))
 }
@@ -773,18 +846,42 @@ pub async fn update_pejabat(
 
     let (form, request) = req.into_parts();
     let id = organization_node.id;
-    let name = sanitize(&form.official_name, 160);
+
+    let linked_emp = resolve_employee_by_id(form.employee_id.as_deref()).await?;
+    let (employee_id, name, nip, rank_grade) = if let Some(emp) = linked_emp {
+        (
+            Some(emp.id),
+            emp.name,
+            emp.nip.unwrap_or_default(),
+            Some(emp.rank_grade).filter(|s| !s.trim().is_empty()),
+        )
+    } else {
+        let fallback_name = sanitize(
+            form.official_name
+                .as_deref()
+                .unwrap_or(&organization_node.official_name),
+            160,
+        );
+        let fallback_nip = sanitize(form.nip.as_deref().unwrap_or(&organization_node.nip), 40);
+        let fallback_rank = form
+            .rank_grade
+            .as_deref()
+            .map(|s| sanitize(s, 120))
+            .filter(|s| !s.is_empty())
+            .or_else(|| organization_node.rank_grade.clone());
+        (
+            organization_node.employee_id,
+            fallback_name,
+            fallback_nip,
+            fallback_rank,
+        )
+    };
 
     let photo_path = match form.photo_file {
         Some(file) => Some(save_verified_pejabat_photo(file).await?),
         None => organization_node.photo_path.clone(),
     };
 
-    let rank_grade = form
-        .rank_grade
-        .as_deref()
-        .map(|s| sanitize(s, 120))
-        .filter(|s| !s.is_empty());
     let role_category = form
         .role_category
         .as_deref()
@@ -827,10 +924,11 @@ pub async fn update_pejabat(
     };
 
     update!(organization_node {
+        employee_id,
         official_name: name.clone(),
-        nip: sanitize(&form.nip, 40),
+        nip,
         position_title: sanitize(&form.position_title, 160),
-        full_unit_name: sanitize(&form.full_unit_name, 200),
+        full_unit_name: sanitize(form.full_unit_name.as_deref().unwrap_or(""), 200),
         photo_path,
         rank_grade,
         role_category,
@@ -846,11 +944,11 @@ pub async fn update_pejabat(
         &user,
         "official_profile.updated",
         format!("Memperbarui profil & biodata pejabat \"{name}\"."),
-        Some(json!({ "id": id })),
+        Some(json!({ "id": id, "employee_id": employee_id })),
     )
     .await;
 
-    Ok(redirect!(index_pejabat).with("status", "Profil pejabat berhasil diperbarui dan tersinkron ke Struktur Organisasi."))
+    Ok(redirect!(index_pejabat).with("status", "Profil pejabat berhasil diperbarui dan tersinkron dengan Data Pokok Pegawai & Struktur Organisasi."))
 }
 
 async fn save_verified_pejabat_photo(file: UploadedFile) -> laravel::Result<String> {
@@ -906,7 +1004,7 @@ pub struct EmployeeInput {
 }
 
 pub async fn index_employees() -> laravel::Result<Page> {
-    Employee::seed_defaults_if_empty().await?;
+    OrganizationNode::sync_with_employees().await?;
     let employees = Employee::query()
         .filter(Employee::deleted_at.is_null())
         .order_by(Employee::sort_order.asc())
@@ -990,16 +1088,19 @@ pub async fn update_employee(
     })
     .await?;
 
+    // Sinkronkan perubahan identitas pokok pegawai ke Profil Pejabat & Struktur Organisasi
+    OrganizationNode::sync_from_employee(&employee, Some(user.id)).await?;
+
     record_profile_log(
         &request,
         &user,
         "employee.updated",
-        format!("Memperbarui data pegawai \"{name}\"."),
+        format!("Memperbarui data pokok pegawai \"{name}\" (tersinkron ke Pejabat & SOTK)."),
         Some(json!({ "id": id, "category": cat })),
     )
     .await;
 
-    Ok(redirect!(index_employees).with("status", "Data pegawai berhasil diperbarui."))
+    Ok(redirect!(index_employees).with("status", "Data pokok pegawai berhasil diperbarui dan otomatis tersinkron ke Profil Pejabat & Struktur Organisasi."))
 }
 
 pub async fn toggle_employee(
