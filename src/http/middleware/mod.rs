@@ -40,14 +40,16 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
         "same-origin".parse().unwrap(),
     );
 
-    let allowed_frames = "'self' https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com https://instagram.com https://www.tiktok.com https://tiktok.com https://www.facebook.com https://web.facebook.com https://platform.twitter.com https://twitframe.com https://drive.google.com https://docs.google.com https://www.google.com https://maps.google.com";
+    let allowed_scripts_ext = "https://translate.google.com https://translate.googleapis.com https://translate-pa.googleapis.com https://www.gstatic.com";
+    let allowed_styles_ext = "https://fonts.bunny.net https://unpkg.com https://www.gstatic.com https://translate.googleapis.com";
+    let allowed_frames = "'self' https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com https://instagram.com https://www.tiktok.com https://tiktok.com https://www.facebook.com https://web.facebook.com https://platform.twitter.com https://twitframe.com https://drive.google.com https://docs.google.com https://www.google.com https://maps.google.com https://translate.google.com";
 
     let csp = if is_prod {
         format!(
             "default-src 'self'; \
-             script-src 'self' 'unsafe-inline' 'unsafe-eval'; \
-             style-src 'self' 'unsafe-inline' https://fonts.bunny.net https://unpkg.com; \
-             font-src 'self' data: https://fonts.bunny.net; \
+             script-src 'self' 'unsafe-inline' 'unsafe-eval' {allowed_scripts_ext}; \
+             style-src 'self' 'unsafe-inline' {allowed_styles_ext}; \
+             font-src 'self' data: https://fonts.bunny.net https://fonts.gstatic.com; \
              img-src 'self' data: blob: https:; \
              media-src 'self' blob: https:; \
              frame-src {allowed_frames}; \
@@ -61,9 +63,9 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
     } else {
         format!(
             "default-src 'self'; \
-             script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173 http://127.0.0.1:5173; \
-             style-src 'self' 'unsafe-inline' https://fonts.bunny.net https://unpkg.com http://localhost:5173 http://127.0.0.1:5173; \
-             font-src 'self' data: https://fonts.bunny.net; \
+             script-src 'self' 'unsafe-inline' 'unsafe-eval' {allowed_scripts_ext} http://localhost:5173 http://127.0.0.1:5173; \
+             style-src 'self' 'unsafe-inline' {allowed_styles_ext} http://localhost:5173 http://127.0.0.1:5173; \
+             font-src 'self' data: https://fonts.bunny.net https://fonts.gstatic.com; \
              img-src 'self' data: blob: https: http://localhost:5173 http://127.0.0.1:5173; \
              media-src 'self' blob: https:; \
              frame-src {allowed_frames}; \
