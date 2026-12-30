@@ -99,7 +99,7 @@ const refreshCaptcha = async (showToast = true) => {
     isRefreshingCaptcha.value = true;
 
     try {
-        const res = await fetch('/admin/captcha/refresh', {
+        const res = await fetch('/auth/captcha/refresh', {
             method: 'POST',
             headers: {
                 Accept: 'application/json',
@@ -149,7 +149,7 @@ const submit = () => {
         return;
     }
 
-    form.post('/admin/login', {
+    form.post('/auth/signin', {
         preserveScroll: true,
         onError: async (errors) => {
             const firstError =

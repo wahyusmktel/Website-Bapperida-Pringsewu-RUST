@@ -48,6 +48,7 @@ interface NewsArticleItem {
     is_published: boolean;
     is_featured: boolean;
     show_in_hero_slider: boolean;
+    show_in_running_text?: boolean;
     allow_comments: boolean;
     published_at: string | null;
 }
@@ -81,6 +82,7 @@ const form = useForm({
     is_published: true,
     is_featured: false,
     show_in_hero_slider: false,
+    show_in_running_text: false,
     allow_comments: true,
     featured_image_file: null as File | null,
 });
@@ -195,6 +197,7 @@ const startEdit = (article: NewsArticleItem) => {
     form.is_published = article.is_published;
     form.is_featured = article.is_featured;
     form.show_in_hero_slider = article.show_in_hero_slider;
+    form.show_in_running_text = Boolean(article.show_in_running_text);
     form.allow_comments = article.allow_comments;
     form.featured_image_file = null;
     previewImage.value = article.featured_image;
@@ -210,6 +213,7 @@ const cancelEdit = () => {
     form.is_published = true;
     form.is_featured = false;
     form.show_in_hero_slider = false;
+    form.show_in_running_text = false;
     form.allow_comments = true;
     form.featured_image_file = null;
     previewImage.value = null;
@@ -414,6 +418,13 @@ const handleDelete = async (article: NewsArticleItem) => {
                                 <span class="text-xs leading-snug">
                                     <strong class="block font-bold text-[#024425]">Munculkan di Hero Slider Beranda</strong>
                                     <span class="text-[11px] text-slate-500">Berita ini akan tayang otomatis pada urutan paling awal Hero Slider.</span>
+                                </span>
+                            </label>
+                            <label class="flex items-start gap-2.5 p-2.5 rounded-md border border-sky-200/80 bg-sky-50/50 cursor-pointer">
+                                <input v-model="form.show_in_running_text" type="checkbox" class="w-4 h-4 accent-[#024425] mt-0.5" />
+                                <span class="text-xs leading-snug">
+                                    <strong class="block font-bold text-[#024425]">Munculkan di Teks Berjalan (Info Terkini)</strong>
+                                    <span class="text-[11px] text-slate-500">Judul berita ini otomatis menjadi teks berjalan Info Terkini dan mengarah langsung ke berita saat diklik.</span>
                                 </span>
                             </label>
                             <label class="flex items-center gap-2.5 p-2.5 rounded-md border border-slate-200 bg-slate-50 cursor-pointer">

@@ -1,406 +1,405 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { Head, Link } from '@inertiajs/vue3';
 import PublicLayout from '@/layouts/PublicLayout.vue';
-import SppgGuideModal from '@/components/SppgGuideModal.vue';
-import { SPPG_GUIDELINES, SPPG_CATEGORIES } from '@/data/sppgGuidelines';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
-    ClipboardCheck,
-    ShieldCheck,
-    CheckCircle2,
-    AlertCircle,
-    Info,
-    BookOpen,
-    Plus,
-    Search,
-    Building2,
-    Calendar,
-    Users,
-    Utensils,
-    FileText,
-    Activity,
-    Award,
-    TrendingUp,
+    Home,
     ChevronRight,
-    ArrowRight,
-    ExternalLink,
-    Filter,
+    MapPin,
+    ShieldCheck,
+    FileText,
+    Search,
+    LogIn,
+    CheckCircle2,
+    RotateCcw,
+    Users,
 } from 'lucide-vue-next';
 
-interface AuditItem {
+interface PublicSppgItem {
     id: string;
-    inspection_number: string;
+    inspection_number: string | null;
     inspection_date: string;
     sppg_id_code: string;
     sppg_name: string;
     sppg_type: string;
-    regency_city: string;
-    inspector_name: string;
+    district_name: string;
+    village_name: string | null;
+    address: string | null;
+    latitude: number | null;
+    longitude: number | null;
     beneficiary_count: number;
+    score_legalitas_sdm: number;
+    score_keamanan_pangan: number;
+    score_lahan_keselamatan: number;
     total_score: number;
     grade: string;
     recommendation: string;
     recommendation_reason: string | null;
-    status: string;
-}
-
-interface PaginationProps {
-    data: AuditItem[];
-    current_page: number;
-    last_page: number;
-    total: number;
-    links: Array<{ url: string | null; label: string; active: boolean }>;
+    kecamatan_verified_at: string | null;
+    kabupaten_verified_at: string | null;
 }
 
 interface Props {
-    audits: PaginationProps;
-    stats: {
-        total_audits: number;
+    audits: PublicSppgItem[];
+    summary: {
+        total_published: number;
         total_pm: number;
-        grade_a_count: number;
-        grade_b_count: number;
-        grade_d_count: number;
+        grade_a: number;
+        grade_b: number;
+        grade_d: number;
         avg_score: number;
-        avg_food_safety: number;
-        avg_legality_hr: number;
-        avg_safety_land: number;
-    };
-    filters: {
-        search?: string;
-        grade?: string;
-        recommendation?: string;
     };
 }
 
 const props = defineProps<Props>();
 
-// Search & Filter
-const searchQuery = ref(props.filters.search || '');
-const selectedGrade = ref(props.filters.grade || '');
+const searchQuery = ref('');
+const selectedDistrict = ref('Semua');
+const selectedGrade = ref('Semua');
+const selectedSppg = ref<PublicSppgItem | null>(props.audits[0] ?? null);
 
-const handleFilter = () => {
-    router.get(
-        '/audit-sppg',
-        {
-            search: searchQuery.value || undefined,
-            grade: selectedGrade.value || undefined,
-        },
-        { preserveState: true, replace: true }
-    );
+const districts = computed(() => {
+    const set = new Set<string>();
+    for (const a of props.audits) set.add(a.district_name);
+    return ['Semua', ...Array.from(set).sort()];
+});
+
+const filteredAudits = computed(() => {
+    const q = searchQuery.value.trim().toLowerCase();
+    return props.audits.filter((a) => {
+        const mQ =
+            !q ||
+            a.sppg_name.toLowerCase().includes(q) ||
+            a.district_name.toLowerCase().includes(q) ||
+            a.sppg_id_code.toLowerCase().includes(q);
+        const mD = selectedDistrict.value === 'Semua' || a.district_name === selectedDistrict.value;
+        const mG = selectedGrade.value === 'Semua' || a.grade === selectedGrade.value;
+        return mQ && mD && mG;
+    });
+});
+
+const recLabel = (rec: string) => {
+    if (rec === 'layak_dilanjutkan') return 'Layak Dilanjutkan';
+    if (rec === 'layak_dengan_perbaikan') return 'Layak Dengan Perbaikan';
+    return 'Perlu Perbaikan Menyeluruh';
 };
 
-// Modal Panduan
-const activeGuideId = ref<number | null>(null);
-const isGuideModalOpen = ref(false);
-
-const openGuide = (id: number) => {
-    activeGuideId.value = id;
-    isGuideModalOpen.value = true;
+const gradeColor = (grade: string) => {
+    if (grade === 'Grade A') return '#024425';
+    if (grade === 'Grade B') return '#D97706';
+    return '#DC2626';
 };
+
+const mapRef = ref<HTMLElement | null>(null);
+let map: L.Map | null = null;
+
+const resetMap = () => {
+    if (map) map.setView([-5.358, 104.985], 11);
+};
+
+const focusOnMap = (a: PublicSppgItem) => {
+    selectedSppg.value = a;
+    if (map && a.latitude != null && a.longitude != null) {
+        map.flyTo([a.latitude, a.longitude], 14, { duration: 0.7 });
+    }
+};
+
+onMounted(async () => {
+    if (!mapRef.value) return;
+    map = L.map(mapRef.value, { center: [-5.358, 104.985], zoom: 11, scrollWheelZoom: false });
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 18,
+    }).addTo(map);
+
+    try {
+        const kecRes = await fetch('/geojson/kecamatan.geojson');
+        if (kecRes.ok && map) {
+            const kecData = await kecRes.json();
+            L.geoJSON(kecData, {
+                style: { color: '#006c3a', weight: 1.3, dashArray: '4,4', fillOpacity: 0.05, fillColor: '#10b981' },
+                onEachFeature: (feature: any, layer: L.Layer) => {
+                    const nm = feature?.properties?.nm_kecamatan || feature?.properties?.NAMOBJ || 'Kecamatan';
+                    layer.bindTooltip(`Kec. ${nm}`, { sticky: true, direction: 'center' });
+                },
+            }).addTo(map);
+        }
+    } catch {
+        // ignore
+    }
+
+    try {
+        const kabRes = await fetch('/geojson/kabupaten.geojson');
+        if (kabRes.ok && map) {
+            const kabData = await kabRes.json();
+            L.geoJSON(kabData, {
+                interactive: false,
+                style: { color: '#024425', weight: 2.5, fillOpacity: 0 },
+            }).addTo(map);
+        }
+    } catch {
+        // ignore
+    }
+
+    for (const a of props.audits) {
+        if (a.latitude == null || a.longitude == null) continue;
+        const m = L.circleMarker([a.latitude, a.longitude], {
+            radius: 10,
+            fillColor: gradeColor(a.grade),
+            color: '#ffffff',
+            weight: 2.5,
+            fillOpacity: 0.94,
+        }).addTo(map);
+        m.bindTooltip(
+            `<strong>${a.sppg_name}</strong><br/>Skor: <strong>${a.total_score.toFixed(1)}% (${a.grade})</strong>`,
+            { direction: 'top' }
+        );
+        m.on('click', () => {
+            selectedSppg.value = a;
+        });
+    }
+});
+
+onUnmounted(() => {
+    if (map) {
+        map.remove();
+        map = null;
+    }
+});
 </script>
 
 <template>
-    <Head title="Audit Kelayakan Operasional SPPG (Satgas MBG) - BAPPERIDA Pringsewu" />
+    <Head>
+        <title>Audit Kelayakan SPPG (MBG) &amp; Peta Sebaran - BAPPERIDA Kabupaten Pringsewu</title>
+        <meta
+            name="description"
+            content="Pantau peta sebaran real-time, skor kelayakan 14 indikator BGN, dan unduh formulir PDF resmi hasil audit SPPG Program Makan Bergizi Gratis (MBG) Kabupaten Pringsewu."
+        />
+    </Head>
 
-    <PublicLayout>
-        <!-- Hero Section -->
-        <section class="bg-gradient-to-b from-teal-950 via-teal-900 to-slate-900 text-white pt-12 pb-20 relative overflow-hidden border-b border-teal-800/40">
-            <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#5eead4_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none" />
-
-            <div class="max-w-7xl mx-auto px-4 sm:px-8 relative space-y-6">
-                <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-teal-800/70 border border-teal-500/40 text-xs font-bold text-teal-200">
-                    <ShieldCheck class="w-4 h-4 text-teal-300" />
-                    <span>Satuan Tugas Percepatan Program Makan Bergizi Gratis (MBG)</span>
-                </div>
-
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                    <div class="lg:col-span-8 space-y-4">
-                        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-tight">
-                            Audit Kelayakan Operasional SPPG
-                        </h1>
-                        <p class="text-sm sm:text-base text-teal-100/90 max-w-2xl leading-relaxed">
-                            Aplikasi inspeksi checklist resmi Satgas MBG Kabupaten Pringsewu berdasarkan pedoman Badan Gizi Nasional (BGN). Menjamin 14 indikator higiene, rantai dingin, legalitas dapur, dan keamanan pangan bagi penerima manfaat.
-                        </p>
-
-                        <div class="flex flex-wrap items-center gap-3 pt-2">
-                            <Link
-                                href="/audit-sppg/form"
-                                class="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-teal-600 hover:bg-teal-500 text-white text-xs sm:text-sm font-bold transition-all shadow-lg hover:shadow-xl group"
-                            >
-                                <Plus class="w-4 h-4 group-hover:rotate-90 transition-transform" />
-                                <span>Mulai Pengisian Form Checklist</span>
-                            </Link>
-
-                            <button
-                                type="button"
-                                class="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs sm:text-sm font-bold transition-all cursor-pointer"
-                                @click="openGuide(1)"
-                            >
-                                <BookOpen class="w-4 h-4 text-teal-300" />
-                                <span>Lihat Paparan Panduan BGN</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Quick Summary Badge -->
-                    <div class="lg:col-span-4 bg-white/10 backdrop-blur-md rounded-3xl p-6 border border-white/15 space-y-4">
-                        <span class="text-xs font-bold uppercase tracking-wider text-teal-300 block">
-                            Standar Penilaian 100% Bobot
-                        </span>
-                        <div class="space-y-2.5 text-xs">
-                            <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/10">
-                                <span class="font-bold">Keamanan Pangan (Food Safety)</span>
-                                <span class="font-mono font-bold text-teal-300">65% (Kritis)</span>
-                            </div>
-                            <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/10">
-                                <span class="font-bold">Legalitas & Tenaga SDM</span>
-                                <span class="font-mono font-bold text-teal-300">23%</span>
-                            </div>
-                            <div class="flex items-center justify-between p-2.5 rounded-xl bg-white/10">
-                                <span class="font-bold">Lahan & Keselamatan Kerja</span>
-                                <span class="font-mono font-bold text-teal-300">12%</span>
-                            </div>
-                        </div>
-                        <div class="pt-2 text-[11px] text-teal-200/80 flex items-center justify-between border-t border-white/10">
-                            <span>Kriteria Lulus: <strong>Grade A & B</strong></span>
-                            <span>Grade D: <strong>Tidak Layak</strong></span>
-                        </div>
-                    </div>
-                </div>
+    <PublicLayout title="Audit Kelayakan SPPG (MBG)">
+        <!-- Breadcrumb -->
+        <div class="bg-white border-b border-slate-200/80">
+            <div class="max-w-7xl mx-auto px-4 sm:px-8 py-3">
+                <nav aria-label="Breadcrumb" class="flex items-center flex-wrap gap-1.5 text-xs text-slate-500">
+                    <Link href="/" class="inline-flex items-center gap-1 hover:text-[#024425] font-medium">
+                        <Home class="w-3.5 h-3.5 text-[#006c3a]" />
+                        <span>Beranda</span>
+                    </Link>
+                    <ChevronRight class="w-3.5 h-3.5 text-slate-300" />
+                    <Link href="/layanan" class="hover:text-[#024425] font-medium">Layanan</Link>
+                    <ChevronRight class="w-3.5 h-3.5 text-slate-300" />
+                    <span class="font-bold text-[#024425]" aria-current="page">Audit SPPG (MBG)</span>
+                </nav>
             </div>
-        </section>
+        </div>
 
-        <!-- Stats Bar -->
-        <section class="max-w-7xl mx-auto px-4 sm:px-8 -mt-10 relative z-10">
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex items-center gap-4">
-                    <div class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-800 flex items-center justify-center shrink-0">
-                        <Building2 class="w-6 h-6" />
-                    </div>
-                    <div>
-                        <span class="text-xs text-slate-500 font-medium block">Total SPPG Diaudit</span>
-                        <span class="text-2xl font-black text-slate-900 font-mono">{{ stats.total_audits }}</span>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex items-center gap-4">
-                    <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-800 flex items-center justify-center shrink-0">
-                        <Utensils class="w-6 h-6" />
-                    </div>
-                    <div>
-                        <span class="text-xs text-slate-500 font-medium block">Porsi PM per Hari</span>
-                        <span class="text-2xl font-black text-slate-900 font-mono">{{ Number(stats.total_pm).toLocaleString('id-ID') }}</span>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex items-center gap-4">
-                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-800 flex items-center justify-center shrink-0">
-                        <CheckCircle2 class="w-6 h-6" />
-                    </div>
-                    <div>
-                        <span class="text-xs text-slate-500 font-medium block">Layak Dilanjutkan</span>
-                        <span class="text-2xl font-black text-emerald-700 font-mono">{{ stats.grade_a_count + stats.grade_b_count }}</span>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm flex items-center gap-4">
-                    <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-800 flex items-center justify-center shrink-0">
-                        <Activity class="w-6 h-6" />
-                    </div>
-                    <div>
-                        <span class="text-xs text-slate-500 font-medium block">Rata-Rata Skor</span>
-                        <span class="text-2xl font-black text-slate-900 font-mono">{{ stats.avg_score }}%</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- 3 Pilar Penilaian Infografis -->
-        <section class="max-w-7xl mx-auto px-4 sm:px-8 py-14 space-y-8">
-            <div class="text-center max-w-2xl mx-auto space-y-2">
-                <span class="text-xs font-bold text-teal-800 uppercase tracking-wider">
-                    Struktur Penilaian BGN
-                </span>
-                <h2 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                    3 Pilar Penilaian Kelayakan Dapur SPPG
-                </h2>
-                <p class="text-xs sm:text-sm text-slate-500">
-                    Akumulasi 14 indikator berbasis bukti foto timestamp dan observasi lapangan
-                </p>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div
-                    v-for="pilar in SPPG_CATEGORIES"
-                    :key="pilar.key"
-                    class="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/90 shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
-                >
-                    <div class="space-y-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-mono font-bold px-3 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
-                                Bobot {{ pilar.weight }}
-                            </span>
-                            <span class="text-[11px] text-slate-400 font-medium">
-                                {{ pilar.indicators.length }} Indikator
-                            </span>
-                        </div>
-
-                        <h3 class="text-base sm:text-lg font-bold text-slate-900 group-hover:text-teal-800 transition-colors">
-                            {{ pilar.title }}
-                        </h3>
-
-                        <p class="text-xs text-slate-600 leading-relaxed">
-                            {{ pilar.description }}
-                        </p>
-
-                        <div class="space-y-1.5 pt-2 border-t border-slate-100">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                                Indikator Terkait:
-                            </span>
-                            <div class="flex flex-wrap gap-1.5">
-                                <button
-                                    v-for="indId in pilar.indicators"
-                                    :key="indId"
-                                    type="button"
-                                    class="text-[11px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 hover:bg-teal-100 text-slate-700 hover:text-teal-900 transition-colors cursor-pointer"
-                                    @click="openGuide(indId)"
-                                >
-                                    {{ SPPG_GUIDELINES[indId]?.code }}: {{ SPPG_GUIDELINES[indId]?.title }}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Direktori Hasil Audit SPPG Pringsewu -->
-        <section class="max-w-7xl mx-auto px-4 sm:px-8 pb-16 space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-4">
-                <div>
-                    <span class="text-xs font-bold text-teal-800 uppercase tracking-wider">
-                        Transparansi & Akuntabilitas
+        <!-- Soft Editorial Header -->
+        <section class="relative overflow-hidden bg-gradient-to-b from-white via-[#F8FAFC] to-[#F8FAFC] border-b border-slate-200/80 py-10 sm:py-13">
+            <div
+                class="absolute inset-0 bg-cover bg-bottom bg-no-repeat opacity-25 pointer-events-none"
+                style="background-image: url('/images/backgrounds/tapis_warta_bg.jpg');"
+                aria-hidden="true"
+            />
+            <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div class="space-y-2.5 max-w-2xl">
+                    <span class="block text-xs font-extrabold uppercase tracking-[0.16em] text-[#006c3a]">
+                        Satgas Percepatan Program Makan Bergizi Gratis (MBG)
                     </span>
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-0.5">
-                        Daftar Hasil Audit SPPG Kabupaten Pringsewu
-                    </h2>
+                    <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-[#024425] leading-tight">
+                        Peta Sebaran &amp; Hasil Audit Kelayakan SPPG
+                    </h1>
+                    <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
+                        Transparansi real-time hasil penilaian kelayakan operasional 14 indikator BGN yang telah melalui validasi bertingkat Kecamatan dan Kabupaten Pringsewu.
+                    </p>
                 </div>
 
-                <!-- Search & Filters -->
-                <div class="flex flex-wrap items-center gap-2">
-                    <div class="relative">
-                        <Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                            v-model="searchQuery"
-                            type="text"
-                            placeholder="Cari SPPG / ID 8 digit..."
-                            class="pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs w-48 sm:w-60 focus:border-teal-600"
-                            @keyup.enter="handleFilter"
-                        />
-                    </div>
-
-                    <select
-                        v-model="selectedGrade"
-                        class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
-                        @change="handleFilter"
-                    >
-                        <option value="">Semua Grade</option>
-                        <option value="Grade A">Grade A (Layak)</option>
-                        <option value="Grade B">Grade B (Perbaikan)</option>
-                        <option value="Grade D">Grade D (Tidak Layak)</option>
-                    </select>
-
-                    <button
-                        type="button"
-                        class="px-4 py-2 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-xs font-bold transition-all cursor-pointer"
-                        @click="handleFilter"
-                    >
-                        Filter
-                    </button>
-                </div>
-            </div>
-
-            <!-- Grid Kartu Audit SPPG -->
-            <div v-if="audits.data.length > 0" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <div
-                    v-for="item in audits.data"
-                    :key="item.id"
-                    class="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs hover:shadow-md hover:border-teal-400 transition-all flex flex-col justify-between group"
-                >
-                    <div class="space-y-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
-                                ID: {{ item.sppg_id_code }}
-                            </span>
-                            <span
-                                class="px-2.5 py-0.5 rounded-full text-[11px] font-black border"
-                                :class="item.grade === 'Grade A' ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : (item.grade === 'Grade B' ? 'bg-amber-50 text-amber-800 border-amber-300' : 'bg-rose-50 text-rose-800 border-rose-300')"
-                            >
-                                {{ item.grade }}
-                            </span>
-                        </div>
-
-                        <div>
-                            <span class="text-[10px] font-bold text-teal-800 uppercase tracking-wider block">
-                                SPPG {{ item.sppg_type }}
-                            </span>
-                            <h3 class="text-base font-bold text-slate-900 group-hover:text-teal-800 transition-colors leading-snug mt-0.5">
-                                {{ item.sppg_name }}
-                            </h3>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-2 p-3 rounded-2xl bg-slate-50 text-xs">
-                            <div>
-                                <span class="text-[10px] text-slate-400 block">Kapasitas PM:</span>
-                                <span class="font-bold text-slate-800 font-mono">{{ item.beneficiary_count }} porsi/hari</span>
-                            </div>
-                            <div>
-                                <span class="text-[10px] text-slate-400 block">Skor Total:</span>
-                                <span class="font-bold font-mono text-slate-900 text-sm">{{ item.total_score }}%</span>
-                            </div>
-                        </div>
-
-                        <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed italic">
-                            "{{ item.recommendation_reason || 'Rekomendasi resmi tercatat oleh Satgas MBG.' }}"
-                        </p>
-                    </div>
-
-                    <div class="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                        <span class="text-[11px] text-slate-400 font-mono">
-                            {{ item.inspection_date }}
-                        </span>
-
-                        <Link
-                            :href="`/audit-sppg/${item.id}`"
-                            class="inline-flex items-center gap-1.5 font-bold text-teal-800 hover:text-teal-900 group/btn"
-                        >
-                            <span>Lihat Lembar Audit</span>
-                            <ChevronRight class="w-3.5 h-3.5 group-hover/btn:translate-x-0.5 transition-transform" />
-                        </Link>
-                    </div>
-                </div>
-            </div>
-
-            <div v-else class="text-center py-16 bg-white rounded-3xl border border-slate-200 p-8 space-y-3">
-                <Building2 class="w-12 h-12 text-slate-300 mx-auto" />
-                <h3 class="text-base font-bold text-slate-700">Belum Ada Data Audit</h3>
-                <p class="text-xs text-slate-500 max-w-sm mx-auto">
-                    Data audit tidak ditemukan untuk pencarian ini. Silakan mulai audit baru atau reset filter pencarian.
-                </p>
                 <Link
-                    href="/audit-sppg/form"
-                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-800 text-white text-xs font-bold"
+                    href="/auth/signin"
+                    class="nav-gloss inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#024425] hover:bg-[#006c3a] text-white text-xs font-bold shadow-sm transition-colors self-start lg:self-auto shrink-0"
                 >
-                    <Plus class="w-4 h-4" /> Mulai Audit Baru
+                    <LogIn class="w-4 h-4" />
+                    <span>Masuk Pengelola SPPG / Operator</span>
                 </Link>
             </div>
         </section>
 
-        <!-- Sppg Guide Modal -->
-        <SppgGuideModal
-            :is-open="isGuideModalOpen"
-            :indicator-id="activeGuideId"
-            @close="isGuideModalOpen = false"
-        />
+        <main class="py-10 sm:py-14 bg-[#F8FAFC]">
+            <div class="max-w-7xl mx-auto px-4 sm:px-8 space-y-8">
+                <!-- KPI Summary -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs">
+                        <span class="text-xs font-bold text-slate-500">SPPG Terverifikasi Sah</span>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-[#024425] mt-1 tabular-nums">{{ props.summary.total_published }}</p>
+                        <span class="text-[11px] text-slate-500">Validasi 3 tingkat selesai</span>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs">
+                        <span class="text-xs font-bold text-slate-500">Rata-rata Skor Kelayakan</span>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-[#006c3a] mt-1 tabular-nums">{{ props.summary.avg_score }}%</p>
+                        <span class="text-[11px] text-slate-500">Standar 14 Indikator BGN</span>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs">
+                        <span class="text-xs font-bold text-slate-500">Dapur Predikat Grade A</span>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1 tabular-nums">{{ props.summary.grade_a }}</p>
+                        <span class="text-[11px] text-slate-500">Skor &ge; 85% (Layak Penuh)</span>
+                    </div>
+                    <div class="bg-white rounded-xl border border-slate-200/80 p-5 shadow-2xs">
+                        <span class="text-xs font-bold text-slate-500">Kapasitas Penerima Manfaat</span>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1 tabular-nums">{{ props.summary.total_pm.toLocaleString('id-ID') }}</p>
+                        <span class="text-[11px] text-slate-500">Porsi bergizi per hari</span>
+                    </div>
+                </div>
+
+                <!-- REAL-TIME SPATIAL MAP + LIVE AUDIT CONCLUSION PANEL -->
+                <section class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+                    <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <MapPin class="w-4 h-4 text-[#006c3a]" />
+                            <h2 class="text-sm sm:text-base font-extrabold text-[#024425]">
+                                Peta Spasial Persebaran &amp; Kesimpulan Audit SPPG (Real-Time)
+                            </h2>
+                        </div>
+                        <button type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer" @click="resetMap">
+                            <RotateCcw class="w-3.5 h-3.5" />
+                            <span>Reset Peta</span>
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12">
+                        <div class="lg:col-span-8 relative">
+                            <div ref="mapRef" class="w-full h-[380px] sm:h-[430px] z-10" />
+                            <div class="absolute bottom-3 left-3 z-[400] bg-white/95 rounded-lg border border-slate-200 shadow-md px-3 py-2 text-[10px] space-y-1 pointer-events-none">
+                                <span class="block font-extrabold uppercase text-[#024425]">Legenda Kesimpulan Audit</span>
+                                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#024425]" /><span>Grade A (&ge;85%) — Layak Dilanjutkan</span></div>
+                                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-600" /><span>Grade B (70-84%) — Layak Dengan Perbaikan</span></div>
+                                <div class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-600" /><span>Grade D (&lt;70%) — Tidak Layak</span></div>
+                            </div>
+                        </div>
+
+                        <div class="lg:col-span-4 p-5 sm:p-6 bg-slate-50/70 border-t lg:border-t-0 lg:border-l border-slate-100 flex flex-col justify-between space-y-5">
+                            <div v-if="selectedSppg" class="space-y-4">
+                                <div>
+                                    <span class="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider text-[#006c3a]">
+                                        <CheckCircle2 class="w-3.5 h-3.5" />
+                                        Tervalidasi Kecamatan &amp; Kabupaten
+                                    </span>
+                                    <h3 class="text-base font-extrabold text-slate-900 mt-1 leading-snug">{{ selectedSppg.sppg_name }}</h3>
+                                    <p class="text-xs text-slate-500 mt-0.5">
+                                        Kec. {{ selectedSppg.district_name }} <span v-if="selectedSppg.village_name">• Pekon {{ selectedSppg.village_name }}</span>
+                                    </p>
+                                </div>
+
+                                <div class="p-4 rounded-xl bg-white border border-emerald-200/80 flex items-center justify-between">
+                                    <div>
+                                        <span class="block text-[10px] font-bold uppercase text-slate-400">Kesimpulan Audit</span>
+                                        <strong class="text-xs text-[#024425]">{{ recLabel(selectedSppg.recommendation) }}</strong>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="text-2xl font-black text-[#024425] tabular-nums leading-none">{{ selectedSppg.total_score.toFixed(1) }}%</div>
+                                        <span class="text-[11px] font-extrabold text-[#006c3a]">{{ selectedSppg.grade }}</span>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+                                    <div class="bg-white rounded-lg border border-slate-200 p-2">
+                                        <span class="block text-[9px] font-bold text-slate-400">Legal/SDM</span>
+                                        <strong class="text-[#024425] tabular-nums">{{ selectedSppg.score_legalitas_sdm }}%</strong>
+                                    </div>
+                                    <div class="bg-white rounded-lg border border-slate-200 p-2">
+                                        <span class="block text-[9px] font-bold text-slate-400">Pangan</span>
+                                        <strong class="text-[#024425] tabular-nums">{{ selectedSppg.score_keamanan_pangan }}%</strong>
+                                    </div>
+                                    <div class="bg-white rounded-lg border border-slate-200 p-2">
+                                        <span class="block text-[9px] font-bold text-slate-400">Lahan/K3</span>
+                                        <strong class="text-[#024425] tabular-nums">{{ selectedSppg.score_lahan_keselamatan }}%</strong>
+                                    </div>
+                                </div>
+
+                                <p v-if="selectedSppg.recommendation_reason" class="text-xs text-slate-600 leading-relaxed bg-white p-3 rounded-lg border border-slate-200/80">
+                                    {{ selectedSppg.recommendation_reason }}
+                                </p>
+                            </div>
+
+                            <div v-if="selectedSppg" class="pt-2">
+                                <a
+                                    :href="`/audit-sppg/${selectedSppg.id}/pdf`"
+                                    target="_blank"
+                                    class="nav-gloss w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#024425] hover:bg-[#006c3a] text-white text-xs font-bold shadow-xs transition-colors"
+                                >
+                                    <FileText class="w-4 h-4" />
+                                    <span>Unduh Formulir Hasil Audit (PDF)</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- PUBLIC DIRECTORY LIST -->
+                <section class="space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <h2 class="text-lg font-extrabold text-[#024425]">
+                            Direktori SPPG Terbit Publik ({{ filteredAudits.length }})
+                        </h2>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="relative">
+                                <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                                <input v-model="searchQuery" type="text" placeholder="Cari dapur SPPG..." class="pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-[#006c3a]" />
+                            </div>
+                            <select v-model="selectedDistrict" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs">
+                                <option v-for="d in districts" :key="d" :value="d">{{ d === 'Semua' ? 'Semua Kecamatan' : `Kec. ${d}` }}</option>
+                            </select>
+                            <select v-model="selectedGrade" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs">
+                                <option value="Semua">Semua Grade</option>
+                                <option value="Grade A">Grade A</option>
+                                <option value="Grade B">Grade B</option>
+                                <option value="Grade D">Grade D</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <article
+                            v-for="a in filteredAudits"
+                            :key="a.id"
+                            class="bg-white rounded-2xl border border-slate-200/85 hover:border-[#006c3a]/50 hover:shadow-md transition-all p-5 flex flex-col justify-between space-y-4"
+                        >
+                            <div class="space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#024425] border border-emerald-200">
+                                        Kec. {{ a.district_name }}
+                                    </span>
+                                    <span class="text-xs font-black text-[#024425] tabular-nums">
+                                        {{ a.total_score.toFixed(1) }}% • {{ a.grade }}
+                                    </span>
+                                </div>
+                                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
+                                    {{ a.sppg_name }}
+                                </h3>
+                                <p class="text-xs text-slate-600 line-clamp-2">
+                                    {{ a.recommendation_reason || recLabel(a.recommendation) }}
+                                </p>
+                                <div class="flex items-center gap-3 text-[11px] text-slate-500 pt-1">
+                                    <span class="inline-flex items-center gap-1"><Users class="w-3.5 h-3.5 text-[#006c3a]" />{{ a.beneficiary_count.toLocaleString('id-ID') }} PM/hari</span>
+                                    <span class="inline-flex items-center gap-1"><ShieldCheck class="w-3.5 h-3.5 text-[#006c3a]" />{{ a.sppg_type }}</span>
+                                </div>
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                                <button type="button" class="inline-flex items-center gap-1 text-xs font-bold text-[#006c3a] hover:text-[#024425] cursor-pointer" @click="focusOnMap(a)">
+                                    <MapPin class="w-3.5 h-3.5" />
+                                    <span>Lihat di Peta</span>
+                                </button>
+                                <a :href="`/audit-sppg/${a.id}/pdf`" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#024425] hover:bg-[#006c3a] text-white text-xs font-bold transition-colors">
+                                    <FileText class="w-3.5 h-3.5" />
+                                    <span>Unduh PDF</span>
+                                </a>
+                            </div>
+                        </article>
+                    </div>
+                </section>
+            </div>
+        </main>
     </PublicLayout>
 </template>

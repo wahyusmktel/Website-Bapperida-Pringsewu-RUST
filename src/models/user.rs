@@ -17,6 +17,11 @@ pub struct User {
     pub role: String,
     pub district_name: Option<String>,
     pub village_name: Option<String>,
+    pub avatar_path: Option<String>,
+    pub cover_path: Option<String>,
+    pub phone: Option<String>,
+    pub position_title: Option<String>,
+    pub bio: Option<String>,
     #[default]
     pub is_active: bool,
     #[default]

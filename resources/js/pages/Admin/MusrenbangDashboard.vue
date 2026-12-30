@@ -13,6 +13,9 @@ import {
     FileCheck2,
     Building2,
     ExternalLink,
+    ShieldCheck,
+    UserCog,
+    MessageSquare,
 } from 'lucide-vue-next';
 
 interface CurrentUser {
@@ -152,7 +155,7 @@ const formatSchedule = (raw?: string | null) => {
 
                         <p class="text-xs sm:text-sm text-emerald-100/90 leading-relaxed">
                             <template v-if="isKecamatan">
-                                Panel kerja resmi <strong>Musrenbang Tingkat Kecamatan</strong> untuk meninjau, memverifikasi, dan mengajukan usulan prioritas pembangunan wilayah Kecamatan {{ currentUser.district_name }}.
+                                Panel kerja resmi <strong>Operator Kecamatan {{ currentUser.district_name }}</strong> untuk mengelola verifikasi E-Musrenbang RKPD, monitoring &amp; audit lapangan SPPG (MBG), serta akun operator Pekon.
                             </template>
                             <template v-else>
                                 Panel kerja resmi <strong>Musrenbang Tingkat Pekon / Kelurahan</strong> untuk menginput usulan prioritas warga {{ currentUser.village_name }} beserta berkas PDF dan dokumentasi lapangan.
@@ -190,6 +193,89 @@ const formatSchedule = (raw?: string | null) => {
                             <span>{{ isKecamatan ? 'Review Usulan Kecamatan' : 'Kelola Daftar Usulan' }}</span>
                         </Link>
                     </div>
+                </div>
+            </section>
+
+            <!-- Aksi Cepat Kecamatan (Shortcut ke E-Musrenbang RKPD, Audit SPPG MBG, Pengguna & Ticket) -->
+            <section v-if="isKecamatan" class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#024425]">
+                        Aksi Cepat
+                    </h3>
+                    <span class="text-[11px] text-slate-400">Akses cepat modul layanan Kecamatan {{ currentUser.district_name }}</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <Link
+                    href="/admin/e-musrenbang"
+                    class="group bg-white rounded-xl border border-slate-200 hover:border-[#006c3a] p-4 shadow-2xs hover:shadow-md transition-all flex items-start gap-3.5"
+                >
+                    <div class="w-10 h-10 rounded-lg bg-emerald-50 group-hover:bg-[#024425] text-[#024425] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                        <ClipboardList class="w-5 h-5" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="text-xs font-extrabold text-slate-900 group-hover:text-[#024425] flex items-center justify-between gap-1">
+                            <span>E-Musrenbang RKPD</span>
+                            <ArrowRight class="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+                        </h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            Daftar, review &amp; verifikasi usulan Pekon Kecamatan {{ currentUser.district_name }}.
+                        </p>
+                    </div>
+                </Link>
+
+                <Link
+                    href="/admin/audit-sppg"
+                    class="group bg-white rounded-xl border border-emerald-200 hover:border-[#024425] p-4 shadow-2xs hover:shadow-md transition-all flex items-start gap-3.5"
+                >
+                    <div class="w-10 h-10 rounded-lg bg-[#024425] text-white flex items-center justify-center shrink-0">
+                        <ShieldCheck class="w-5 h-5 text-emerald-300" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="text-xs font-extrabold text-[#024425] flex items-center justify-between gap-1">
+                            <span>Audit SPPG (MBG)</span>
+                            <ArrowRight class="w-3.5 h-3.5 opacity-70 group-hover:translate-x-0.5 transition-transform" />
+                        </h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            Monitoring self-asesmen &amp; audit langsung dapur SPPG MBG.
+                        </p>
+                    </div>
+                </Link>
+
+                <Link
+                    href="/admin/pengguna"
+                    class="group bg-white rounded-xl border border-slate-200 hover:border-[#006c3a] p-4 shadow-2xs hover:shadow-md transition-all flex items-start gap-3.5"
+                >
+                    <div class="w-10 h-10 rounded-lg bg-sky-50 group-hover:bg-sky-700 text-sky-700 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                        <UserCog class="w-5 h-5" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="text-xs font-extrabold text-slate-900 group-hover:text-sky-800 flex items-center justify-between gap-1">
+                            <span>Manajemen Pengguna</span>
+                            <ArrowRight class="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+                        </h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            Generate akun Pekon, export Excel &amp; reset sandi SPPG.
+                        </p>
+                    </div>
+                </Link>
+
+                <Link
+                    href="/admin/ticket"
+                    class="group bg-white rounded-xl border border-slate-200 hover:border-[#006c3a] p-4 shadow-2xs hover:shadow-md transition-all flex items-start gap-3.5"
+                >
+                    <div class="w-10 h-10 rounded-lg bg-amber-50 group-hover:bg-amber-600 text-amber-700 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                        <MessageSquare class="w-5 h-5" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h3 class="text-xs font-extrabold text-slate-900 group-hover:text-amber-800 flex items-center justify-between gap-1">
+                            <span>Ticket Komunikasi</span>
+                            <ArrowRight class="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+                        </h3>
+                        <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            Koordinasi lintas role dengan Pekon, SPPG &amp; Kabupaten.
+                        </p>
+                    </div>
+                </Link>
                 </div>
             </section>
 

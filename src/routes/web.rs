@@ -4,17 +4,17 @@ use laravel::prelude::*;
 
 use crate::http::middleware::require_super_admin;
 use crate::http::handlers::{
-    admin_achievements, admin_agendas, admin_auth, admin_awards, admin_comments, admin_dashboard,
+    admin_account, admin_achievements, admin_agendas, admin_auth, admin_awards, admin_comments, admin_dashboard,
     admin_data_popup, admin_documents, admin_footer, admin_gis, admin_hero_slides, admin_home_stats,
     admin_ikm, admin_layanan, admin_loader, admin_musrenbang,
     admin_national_priorities, admin_news, admin_podcasts, admin_potentials, admin_poverty,
     admin_priorities, admin_profile, admin_research, admin_running_texts, admin_sdgs,
-    admin_search_audit, admin_shortcuts, admin_spm, admin_stunting, admin_topbar, admin_users,
+    admin_search_audit, admin_shortcuts, admin_spm, admin_stunting, admin_tickets, admin_topbar, admin_users,
     portal,
     public_achievements, public_agendas, public_awards, public_documents, public_gis, public_ikm,
     public_musrenbang, public_national_priorities, public_news, public_podcasts,
     public_potentials, public_poverty, public_priorities, public_profile, public_research,
-    public_sdgs, public_search, public_spm, public_stunting,
+    public_sdgs, public_search, public_spm, public_stunting, sppg_audit,
 };
 
 pub fn routes(route: &mut Router) {
@@ -108,9 +108,11 @@ pub fn routes(route: &mut Router) {
         .post("/riset-dan-inovasi/ajukan", public_research::submit_innovation)
         .middleware(Throttle::per_minute(5).bucket("public-innovation-submit"));
 
-    // Layanan & Aspirasi Publik (SPAN-LAPOR! & IKM) & Pengajuan Data (E-Musrenbang & PPID)
+    // Layanan & Aspirasi Publik (SPAN-LAPOR! & IKM), Pengajuan Data & Audit SPPG (MBG)
     route.get("/layanan", public_ikm::layanan);
     route.get("/pengajuan-data", public_ikm::pengajuan_data);
+    route.get("/audit-sppg", sppg_audit::public_index);
+    route.get("/audit-sppg/{sppg_audit}/pdf", sppg_audit::pdf_report);
 
     // Survei Kepuasan Masyarakat (IKM — 9 Unsur PermenPAN-RB No. 14/2017)
     route.get("/ikm", public_ikm::index);
@@ -127,13 +129,15 @@ pub fn routes(route: &mut Router) {
     // E-Musrenbang Publik (Ringkasan, Siklus & Pelacakan Tiket; Pengajuan via Login Admin)
     route.get("/e-musrenbang", public_musrenbang::index);
 
-    route.prefix("/admin").group(|route| {
+    // Otentikasi Terpadu Standar Internasional (/auth/signin, /auth/signout, /auth/captcha/refresh)
+    // Rute lama /admin/login sengaja dinonaktifkan (404) untuk menangkal scanner & bot brute-force.
+    route.prefix("/auth").group(|route| {
         route
             .middleware(RedirectIfAuthenticated)
             .group(|route| {
-                route.get("/login", admin_auth::show_login);
+                route.get("/signin", admin_auth::show_login);
                 route
-                    .post("/login", admin_auth::login)
+                    .post("/signin", admin_auth::login)
                     .middleware(Throttle::per_minute(15).bucket("admin-login-ip"));
                 route
                     .post("/captcha/refresh", admin_auth::refresh_captcha)
@@ -141,10 +145,15 @@ pub fn routes(route: &mut Router) {
             });
 
         route.middleware(Authenticate).group(|route| {
-            // Rute yang dapat diakses seluruh peran terautentikasi (Super Admin, Admin Kecamatan, Admin Pekon)
+            route.post("/signout", admin_auth::logout);
+        });
+    });
+
+    route.prefix("/admin").group(|route| {
+        route.middleware(Authenticate).group(|route| {
+            // Rute yang dapat diakses seluruh peran terautentikasi (Super Admin, Admin Kecamatan, Admin Pekon, Pengelola SPPG)
             route.get("/", async || redirect!(admin_dashboard::index));
             route.get("/dashboard", admin_dashboard::index);
-            route.post("/logout", admin_auth::logout);
 
             // E-Musrenbang (Pengajuan Berjenjang Pekon/Kecamatan & Verifikasi — di-scope ketat oleh RBAC di handler)
             route.get("/e-musrenbang", admin_musrenbang::index);
@@ -157,6 +166,68 @@ pub fn routes(route: &mut Router) {
                 "/e-musrenbang/{musrenbang_proposal}",
                 admin_musrenbang::destroy,
             );
+
+            // Audit Kelayakan SPPG (MBG) — Multi-Tier: Pengelola SPPG, Operator Kecamatan & Super Admin
+            route.get("/audit-sppg", sppg_audit::admin_index);
+            route.post("/audit-sppg/settings", sppg_audit::update_settings);
+            route
+                .post("/audit-sppg/upload-evidence", sppg_audit::upload_evidence)
+                .middleware(Throttle::per_minute(30).bucket("sppg-evidence-upload"));
+            route
+                .post("/audit-sppg", sppg_audit::store)
+                .middleware(Throttle::per_minute(12).bucket("sppg-audit-mutate"));
+            route
+                .post("/audit-sppg/{sppg_audit}", sppg_audit::update_item)
+                .middleware(Throttle::per_minute(12).bucket("sppg-audit-mutate"));
+            route
+                .post(
+                    "/audit-sppg/{sppg_audit}/verify-kecamatan",
+                    sppg_audit::verify_kecamatan,
+                )
+                .middleware(Throttle::per_minute(20).bucket("sppg-audit-verify"));
+            route
+                .post(
+                    "/audit-sppg/{sppg_audit}/verify-kabupaten",
+                    sppg_audit::verify_kabupaten,
+                )
+                .middleware(Throttle::per_minute(20).bucket("sppg-audit-verify"));
+            route.delete("/audit-sppg/{sppg_audit}", sppg_audit::destroy);
+
+            // Manajemen Pengguna (Super Admin: semua; Admin Kecamatan: Pekon & SPPG di kecamatannya)
+            route.get("/pengguna", admin_users::index);
+            route.get("/pengguna/export-excel", admin_users::export_excel);
+            route.post("/pengguna/generate-massal", admin_users::bulk_generate);
+            route.post("/pengguna", admin_users::store);
+            route.put("/pengguna/{user}", admin_users::update_item);
+            route.patch("/pengguna/{user}/toggle", admin_users::toggle);
+            route.post("/pengguna/{user}/reset-password", admin_users::reset_password);
+            route.delete("/pengguna/{user}", admin_users::destroy);
+
+            // Direktori Identitas Operator & Kontak WA (Super Admin: 3 role; Admin Kecamatan: Admin Pekon wilayahnya)
+            route.get("/identitas-operator", admin_users::operator_directory);
+            route.get(
+                "/identitas-operator/export-excel",
+                admin_users::export_operator_identities_excel,
+            );
+
+            // Profil & Pengaturan Akun (Semua Role)
+            route.get("/profil", admin_account::show_profile);
+            route.post("/profil", admin_account::update_profile);
+            route.post("/profil/media", admin_account::update_media);
+            route.get("/pengaturan-akun", admin_account::show_settings);
+            route
+                .post("/pengaturan-akun/password", admin_account::update_password)
+                .middleware(Throttle::per_minute(10).bucket("account-password-change"));
+
+            // Ticket Komunikasi Antar Role (Semua Role)
+            route.get("/ticket", admin_tickets::index);
+            route
+                .post("/ticket", admin_tickets::store)
+                .middleware(Throttle::per_minute(15).bucket("ticket-create"));
+            route
+                .post("/ticket/{support_ticket}/reply", admin_tickets::reply)
+                .middleware(Throttle::per_minute(30).bucket("ticket-reply"));
+            route.post("/ticket/{support_ticket}/status", admin_tickets::update_status);
 
             // =========================================================================
             // DEFENSE-IN-DEPTH RBAC: KHUSUS SUPER ADMIN BAPPERIDA (HTTP 403 FORBIDDEN
@@ -513,13 +584,6 @@ pub fn routes(route: &mut Router) {
             route.post("/swara-bapperida/{podcast}", admin_podcasts::update_item);
             route.patch("/swara-bapperida/{podcast}/toggle", admin_podcasts::toggle);
             route.delete("/swara-bapperida/{podcast}", admin_podcasts::destroy);
-
-            // Manajemen Akun Pengguna (Superadmin Only: Admin Pekon, Admin Kecamatan, Superadmin)
-            route.get("/pengguna", admin_users::index);
-            route.post("/pengguna", admin_users::store);
-            route.put("/pengguna/{user}", admin_users::update_item);
-            route.patch("/pengguna/{user}/toggle", admin_users::toggle);
-            route.delete("/pengguna/{user}", admin_users::destroy);
 
             // Analisa & Audit Pencarian (ISO Audit + Export Excel)
             route.get("/audit-pencarian", admin_search_audit::index);

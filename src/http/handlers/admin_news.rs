@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use laravel::auth::Authenticated;
@@ -12,7 +12,7 @@ use laravel::validation::{ValidRequest, invalid};
 use rand::Rng;
 use serde_json::json;
 
-use crate::models::{ActivityLog, NewsArticle, NewsCategory, User};
+use crate::models::{ActivityLog, NewsArticle, NewsCategory, RunningText, User};
 
 const MAX_IMAGE_BYTES: u64 = 4 * 1024 * 1024; // 4 MB
 
@@ -43,6 +43,8 @@ pub struct NewsArticleInput {
     #[serde(default)]
     pub show_in_hero_slider: bool,
     #[serde(default)]
+    pub show_in_running_text: bool,
+    #[serde(default)]
     pub allow_comments: bool,
     #[validate(image, max_kilobytes(4096))]
     pub featured_image_file: Option<UploadedFile>,
@@ -66,10 +68,20 @@ pub async fn index(_user: Authenticated<User>) -> laravel::Result<Page> {
         .get()
         .await?;
 
+    let active_running_links: HashSet<String> = RunningText::query()
+        .filter(RunningText::deleted_at.is_null() & RunningText::is_active.eq(true))
+        .get()
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|rt| rt.link_url)
+        .collect();
+
     let articles: Vec<serde_json::Value> = raw_articles
         .iter()
         .map(|a| {
             let cat = cat_map.get(&a.category_id);
+            let news_url = format!("/berita/{}", a.slug);
             json!({
                 "id": a.id,
                 "category_id": a.category_id,
@@ -86,6 +98,7 @@ pub async fn index(_user: Authenticated<User>) -> laravel::Result<Page> {
                 "is_published": a.is_published,
                 "is_featured": a.is_featured,
                 "show_in_hero_slider": a.show_in_hero_slider,
+                "show_in_running_text": active_running_links.contains(&news_url),
                 "allow_comments": a.allow_comments,
                 "published_at": a.published_at,
                 "created_at": a.created_at,
@@ -156,6 +169,15 @@ pub async fn store(
     })
     .await?;
 
+    let _ = sync_news_running_text(
+        None,
+        &slug,
+        &title,
+        form.is_published && form.show_in_running_text,
+        user.id,
+    )
+    .await;
+
     record_log(
         &request,
         &user,
@@ -193,6 +215,7 @@ pub async fn update_item(
     };
 
     let article_id = news_article.id;
+    let old_slug = news_article.slug.clone();
     let title = sanitize_plain_text(&form.title, 255);
     let excerpt = sanitize_plain_text(&form.excerpt, 600);
     let content = sanitize_article_body(&form.content);
@@ -232,6 +255,15 @@ pub async fn update_item(
     })
     .await?;
 
+    let _ = sync_news_running_text(
+        Some(&old_slug),
+        &slug,
+        &title,
+        form.is_published && form.show_in_running_text,
+        user.id,
+    )
+    .await;
+
     record_log(
         &request,
         &user,
@@ -255,6 +287,7 @@ pub async fn toggle(
 
     let next_state = !news_article.is_published;
     let article_id = news_article.id;
+    let slug = news_article.slug.clone();
     let title = news_article.title.clone();
     let next_pub = if next_state {
         news_article.published_at.or_else(|| Some(laravel::now().into()))
@@ -268,6 +301,10 @@ pub async fn toggle(
         updated_by: Some(user.id),
     })
     .await?;
+
+    if !next_state {
+        let _ = sync_news_running_text(Some(&slug), &slug, &title, false, user.id).await;
+    }
 
     let status_label = if next_state { "dipublikasikan" } else { "dijadikan draft" };
     record_log(
@@ -292,6 +329,7 @@ pub async fn destroy(
     }
 
     let article_id = news_article.id;
+    let slug = news_article.slug.clone();
     let title = news_article.title.clone();
 
     update!(news_article {
@@ -300,6 +338,8 @@ pub async fn destroy(
         updated_by: Some(user.id),
     })
     .await?;
+
+    let _ = sync_news_running_text(Some(&slug), &slug, &title, false, user.id).await;
 
     record_log(
         &request,
@@ -311,6 +351,66 @@ pub async fn destroy(
     .await;
 
     Ok(redirect!(index).with("status", "Berita berhasil dihapus."))
+}
+
+async fn sync_news_running_text(
+    old_slug: Option<&str>,
+    new_slug: &str,
+    title: &str,
+    enabled: bool,
+    actor_id: Uuid,
+) -> laravel::Result<()> {
+    let new_url = format!("/berita/{new_slug}");
+    let old_url = old_slug.map(|s| format!("/berita/{s}"));
+
+    let all_rt = RunningText::query()
+        .filter(RunningText::deleted_at.is_null())
+        .get()
+        .await?;
+
+    let mut matched: Vec<RunningText> = all_rt
+        .into_iter()
+        .filter(|rt| {
+            rt.link_url.as_deref() == Some(new_url.as_str())
+                || old_url
+                    .as_deref()
+                    .is_some_and(|u| rt.link_url.as_deref() == Some(u))
+        })
+        .collect();
+
+    if enabled {
+        if let Some(mut existing) = matched.pop() {
+            let _ = update!(existing {
+                content: title.to_owned(),
+                link_url: Some(new_url),
+                sort_order: 0,
+                is_active: true,
+                updated_by: Some(actor_id),
+            })
+            .await;
+        } else {
+            let _ = create!(RunningText {
+                content: title.to_owned(),
+                link_url: Some(new_url),
+                sort_order: 0,
+                is_active: true,
+                created_by: Some(actor_id),
+                updated_by: Some(actor_id),
+            })
+            .await;
+        }
+    } else {
+        for mut item in matched {
+            let _ = update!(item {
+                is_active: false,
+                deleted_at: Some(laravel::now()),
+                updated_by: Some(actor_id),
+            })
+            .await;
+        }
+    }
+
+    Ok(())
 }
 
 pub async fn upload_inline_image(

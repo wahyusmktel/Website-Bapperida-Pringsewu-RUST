@@ -66,7 +66,7 @@ const page = usePage();
 const isLoggedIn = computed(() => Boolean((page.props.auth as { user?: unknown })?.user));
 
 const submitHref = computed(() =>
-    isLoggedIn.value ? '/admin/e-musrenbang?tab=ajukan' : '/admin/login'
+    isLoggedIn.value ? '/admin/e-musrenbang?tab=ajukan' : '/auth/signin'
 );
 
 type ActiveTab = 'ringkasan' | 'daftar';

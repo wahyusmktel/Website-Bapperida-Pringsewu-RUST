@@ -1,3 +1,4 @@
+pub mod admin_account;
 pub mod admin_achievements;
 pub mod admin_agendas;
 pub mod admin_auth;
@@ -28,6 +29,7 @@ pub mod admin_search_audit;
 pub mod admin_shortcuts;
 pub mod admin_spm;
 pub mod admin_stunting;
+pub mod admin_tickets;
 pub mod admin_topbar;
 pub mod admin_users;
 pub mod portal;
@@ -50,4 +52,5 @@ pub mod public_sdgs;
 pub mod public_search;
 pub mod public_spm;
 pub mod public_stunting;
+pub mod sppg_audit;
 pub mod welcome;

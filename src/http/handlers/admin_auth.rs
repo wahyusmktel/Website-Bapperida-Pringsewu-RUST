@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use laravel::validation::{ValidRequest, invalid};
 use serde_json::json;
 
-use crate::http::handlers::{admin_dashboard, admin_musrenbang};
+use crate::http::handlers::admin_dashboard;
 use crate::models::{ActivityLog, User};
 use crate::services::captcha::{self, VerifyResult};
 
@@ -200,10 +200,6 @@ pub async fn login(
         Some(json!({ "remember": form.remember })),
     )
     .await;
-
-    if user.role == "admin_pekon" || user.role == "admin_kecamatan" {
-        return Ok(Redirect::intended(admin_musrenbang::index, ()));
-    }
 
     Ok(Redirect::intended(admin_dashboard::index, ()))
 }

@@ -3,7 +3,7 @@ use laravel::inertia::{self, Page, props};
 use serde_json::json;
 
 use crate::http::handlers::public_musrenbang::is_musrenbang_window_open;
-use crate::models::{ActivityLog, MusrenbangProposal, NewsArticle, SiteSetting, User};
+use crate::models::{ActivityLog, MusrenbangProposal, NewsArticle, SiteSetting, SppgAudit, User};
 
 #[laravel::auth::page(home)]
 pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
@@ -17,6 +17,79 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         "last_login_at": user.last_login_at,
         "last_login_ip": user.last_login_ip,
     });
+
+    // Dashboard khusus untuk Pengelola SPPG MBG (halaman ringkasan tersendiri, bukan redirect langsung)
+    if user.role == "pengelola_sppg" {
+        SppgAudit::seed_defaults_if_empty().await?;
+        let all = SppgAudit::query()
+            .filter(SppgAudit::deleted_at.is_null())
+            .order_by(SppgAudit::updated_at.desc())
+            .get()
+            .await?;
+
+        let my_dist = user.district_name.as_deref().unwrap_or("").trim().to_ascii_lowercase();
+        let scoped: Vec<SppgAudit> = all
+            .into_iter()
+            .filter(|a| {
+                a.owner_user_id == Some(user.id)
+                    || a.created_by == Some(user.id)
+                    || (!my_dist.is_empty()
+                        && a.district_name.trim().to_ascii_lowercase() == my_dist
+                        && a.owner_user_id.is_none()
+                        && a.workflow_status == "self_assessment_submitted")
+            })
+            .collect();
+
+        let total = scoped.len();
+        let menunggu_kecamatan = scoped.iter().filter(|a| a.workflow_status == "self_assessment_submitted").count();
+        let menunggu_kabupaten = scoped.iter().filter(|a| a.workflow_status == "kecamatan_verified").count();
+        let perlu_revisi = scoped
+            .iter()
+            .filter(|a| a.workflow_status == "kecamatan_revision" || a.workflow_status == "kabupaten_revision")
+            .count();
+        let terbit_publik = scoped.iter().filter(|a| a.workflow_status == "published").count();
+        let avg_score: f64 = if total > 0 {
+            scoped.iter().map(|a| a.total_score).sum::<f64>() / (total as f64)
+        } else {
+            0.0
+        };
+        let recent_audits: Vec<serde_json::Value> = scoped
+            .into_iter()
+            .take(5)
+            .map(|a| {
+                json!({
+                    "id": a.id,
+                    "sppg_name": a.sppg_name,
+                    "sppg_id_code": a.sppg_id_code,
+                    "district_name": a.district_name,
+                    "village_name": a.village_name,
+                    "inspection_date": a.inspection_date,
+                    "total_score": a.total_score,
+                    "grade": a.grade,
+                    "recommendation": a.recommendation,
+                    "workflow_status": a.workflow_status,
+                    "kecamatan_notes": a.kecamatan_notes,
+                    "kabupaten_notes": a.kabupaten_notes,
+                })
+            })
+            .collect();
+
+        return Ok(inertia::render(
+            "Admin/SppgDashboard",
+            props! {
+                currentUser => current_user,
+                sppgStats => json!({
+                    "total": total,
+                    "menunggu_kecamatan": menunggu_kecamatan,
+                    "menunggu_kabupaten": menunggu_kabupaten,
+                    "perlu_revisi": perlu_revisi,
+                    "terbit_publik": terbit_publik,
+                    "avg_score": (avg_score * 100.0).round() / 100.0,
+                }),
+                recentAudits => recent_audits,
+            },
+        ));
+    }
 
     // Dashboard khusus untuk Admin Pekon & Admin Kecamatan (terisolasi dari CMS Super Admin)
     if user.role == "admin_pekon" || user.role == "admin_kecamatan" {

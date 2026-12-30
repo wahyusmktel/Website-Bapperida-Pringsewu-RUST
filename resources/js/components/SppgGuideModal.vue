@@ -32,21 +32,21 @@ const currentGuide = computed<SppgIndicatorGuide | null>(() => {
 <template>
     <div
         v-if="isOpen && currentGuide"
-        class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
+        class="fixed inset-0 z-[120] overflow-y-auto bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
         @click.self="emit('close')"
     >
         <div
-            class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+            class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200"
         >
             <!-- Modal Header -->
-            <div class="px-6 py-4.5 bg-gradient-to-r from-teal-900 to-slate-900 text-white flex items-center justify-between shrink-0">
+            <div class="px-6 py-4.5 bg-gradient-to-r from-[#024425] to-[#006c3a] text-white flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-2xl bg-teal-800/80 border border-teal-500/40 flex items-center justify-center font-mono font-bold text-teal-200 text-sm">
+                    <div class="w-10 h-10 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center font-mono font-bold text-emerald-100 text-sm">
                         {{ currentGuide.code }}
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-700/60 text-teal-200 border border-teal-500/30">
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-white/15 text-emerald-100 border border-white/20">
                                 {{ currentGuide.categoryLabel }}
                             </span>
                             <span class="text-xs font-bold text-amber-300">

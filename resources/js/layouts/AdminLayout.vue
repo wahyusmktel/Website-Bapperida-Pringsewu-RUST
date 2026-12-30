@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { confirmAction } from '@/lib/swal';
 import { notify } from '@/lib/toast';
@@ -70,8 +70,25 @@ const props = defineProps<Props>();
 
 const page = usePage();
 const authUser = computed(() => {
-    const auth = page.props.auth as { user?: { id?: string; name?: string; email?: string; role?: string } } | undefined;
+    const auth = page.props.auth as
+        | {
+              user?: {
+                  id?: string;
+                  name?: string;
+                  email?: string;
+                  role?: string;
+                  phone?: string | null;
+                  avatar_path?: string | null;
+                  cover_path?: string | null;
+              };
+          }
+        | undefined;
     return auth?.user;
+});
+
+const footerCopyright = computed(() => {
+    const fc = page.props.footerConfig as { copyright_text?: string } | undefined;
+    return fc?.copyright_text?.trim() || '© 2026 BAPPERIDA Kabupaten Pringsewu. Hak Cipta Dilindungi Undang-Undang.';
 });
 
 const userInitials = computed(() => {
@@ -161,7 +178,7 @@ const navGroups: NavGroup[] = [
             { name: 'Popup Pengajuan Data', href: '/admin/pengajuan-data/popup', icon: Inbox },
             { name: 'Survei IKM', href: '/admin/ikm', icon: MessageSquareHeart },
             { name: 'E-Musrenbang RKPD', href: '/admin/e-musrenbang', icon: ClipboardCheck },
-            { name: 'Audit SPPG (MBG)', href: '#', icon: ClipboardCheck, badge: 'MBG' },
+            { name: 'Audit SPPG (MBG)', href: '/admin/audit-sppg', icon: ClipboardCheck, badge: 'MBG' },
         ],
     },
     {
@@ -170,6 +187,8 @@ const navGroups: NavGroup[] = [
         icon: ShieldCheck,
         children: [
             { name: 'Manajemen Pengguna', href: '/admin/pengguna', icon: UserCog },
+            { name: 'Identitas Operator & Kontak', href: '/admin/identitas-operator', icon: Users },
+            { name: 'Ticket Komunikasi', href: '/admin/ticket', icon: Inbox, badge: 'BARU' },
             { name: 'Pengaturan SEO', href: '#', icon: Search },
             { name: 'Audit Trail', href: '#', icon: ShieldCheck },
             { name: 'Analisa & Audit Pencarian', href: '/admin/audit-pencarian', icon: Search },
@@ -179,10 +198,30 @@ const navGroups: NavGroup[] = [
 
 const visibleNavGroups = computed<NavGroup[]>(() => {
     const role = authUser.value?.role;
-    if (role === 'admin_pekon' || role === 'admin_kecamatan') {
+    if (role === 'pengelola_sppg') {
         return [
             {
-                id: 'layanan',
+                id: 'sppg',
+                label: 'Self-Asesmen SPPG (MBG)',
+                icon: ClipboardCheck,
+                children: [
+                    { name: 'Self-Asesmen SPPG', href: '/admin/audit-sppg', icon: ClipboardCheck, badge: 'MBG' },
+                ],
+            },
+            {
+                id: 'ticket',
+                label: 'Ticket Komunikasi',
+                icon: Inbox,
+                children: [
+                    { name: 'Ticket Antar Role', href: '/admin/ticket', icon: Inbox },
+                ],
+            },
+        ];
+    }
+    if (role === 'admin_kecamatan') {
+        return [
+            {
+                id: 'musrenbang',
                 label: 'E-Musrenbang RKPD',
                 icon: ClipboardCheck,
                 children: [
@@ -190,27 +229,91 @@ const visibleNavGroups = computed<NavGroup[]>(() => {
                     { name: 'Ajukan Usulan Baru', href: '/admin/e-musrenbang?tab=ajukan', icon: FileCheck },
                 ],
             },
+            {
+                id: 'sppg',
+                label: 'Audit SPPG (MBG)',
+                icon: ClipboardCheck,
+                children: [
+                    { name: 'Monitoring & Audit SPPG', href: '/admin/audit-sppg', icon: ClipboardCheck, badge: 'MBG' },
+                ],
+            },
+            {
+                id: 'pengguna',
+                label: 'Manajemen Pengguna',
+                icon: UserCog,
+                children: [
+                    { name: 'Kelola Akun Pekon & SPPG', href: '/admin/pengguna', icon: UserCog },
+                    { name: 'Identitas Pekon & SPPG', href: '/admin/identitas-operator', icon: Users },
+                ],
+            },
+            {
+                id: 'ticket',
+                label: 'Ticket Komunikasi',
+                icon: Inbox,
+                children: [
+                    { name: 'Ticket Antar Role', href: '/admin/ticket', icon: Inbox },
+                ],
+            },
+        ];
+    }
+    if (role === 'admin_pekon') {
+        return [
+            {
+                id: 'musrenbang',
+                label: 'E-Musrenbang RKPD',
+                icon: ClipboardCheck,
+                children: [
+                    { name: 'Daftar & Verifikasi Usulan', href: '/admin/e-musrenbang', icon: ClipboardCheck },
+                    { name: 'Ajukan Usulan Baru', href: '/admin/e-musrenbang?tab=ajukan', icon: FileCheck },
+                ],
+            },
+            {
+                id: 'ticket',
+                label: 'Ticket Komunikasi',
+                icon: Inbox,
+                children: [
+                    { name: 'Ticket Antar Role', href: '/admin/ticket', icon: Inbox },
+                ],
+            },
         ];
     }
     return navGroups;
 });
 
-// Treeview expanded group state
-const openGroups = ref<Record<string, boolean>>({
-    beranda: true,
-    profil: false,
-    publikasi: false,
-    layanan: true,
-    sistem: false,
-});
+const isRouteActive = (href: string): boolean => {
+    if (href === '#') return false;
+    const currentUrl = page.url || '';
+    const [currentPath, currentQuery] = currentUrl.split('?');
+    if (href.includes('?')) {
+        return currentUrl === href;
+    }
+    if (currentQuery && currentQuery.includes('tab=')) {
+        return false;
+    }
+    return currentPath === href || currentPath.startsWith(`${href}/`);
+};
+
+// Treeview expanded group state: semua tertutup secara default, hanya grup yang sedang aktif yang terbuka
+const openGroups = ref<Record<string, boolean>>({});
+
+const syncOpenGroupsToActiveRoute = () => {
+    const nextState: Record<string, boolean> = {};
+    for (const group of visibleNavGroups.value) {
+        nextState[group.id] = group.children.some((child) => isRouteActive(child.href));
+    }
+    openGroups.value = nextState;
+};
+
+watch(
+    [() => page.url, visibleNavGroups],
+    () => {
+        syncOpenGroupsToActiveRoute();
+    },
+    { immediate: true }
+);
 
 const toggleGroup = (id: string) => {
     openGroups.value[id] = !openGroups.value[id];
-};
-
-const isRouteActive = (href: string): boolean => {
-    if (href === '#') return false;
-    return page.url === href || page.url.startsWith(`${href}/`);
 };
 
 const toggleSidebar = () => {
@@ -239,6 +342,35 @@ const handleProfileAction = (label: string) => {
     notify.info(label, 'Halaman pengaturan profil & akun akan tersedia pada tahap Sistem & Keamanan.');
 };
 
+const showPhonePrompt = ref(false);
+const dismissPhonePrompt = () => {
+    showPhonePrompt.value = false;
+};
+
+const evaluatePhonePrompt = () => {
+    const u = authUser.value;
+    if (!u || !u.role) {
+        showPhonePrompt.value = false;
+        return;
+    }
+    const needsPhoneRole = ['admin_kecamatan', 'admin_pekon', 'pengelola_sppg'].includes(u.role);
+    const hasPhone = Boolean(u.phone && u.phone.trim().length >= 6);
+    const onProfilePage = (page.url || '').startsWith('/admin/profil');
+    if (!needsPhoneRole || hasPhone || onProfilePage) {
+        showPhonePrompt.value = false;
+        return;
+    }
+    showPhonePrompt.value = true;
+};
+
+watch(
+    [() => authUser.value?.phone, () => page.url],
+    () => {
+        evaluatePhonePrompt();
+    },
+    { immediate: true }
+);
+
 const handleLogout = async () => {
     isProfileMenuOpen.value = false;
 
@@ -252,7 +384,7 @@ const handleLogout = async () => {
 
     if (confirmed) {
         notify.info('Mengakhiri sesi...', 'Anda akan diarahkan ke halaman login.');
-        router.post('/admin/logout');
+        router.post('/auth/signout');
     }
 };
 
@@ -274,11 +406,29 @@ onMounted(() => {
     const role = authUser.value?.role;
     if (role && role !== 'super_admin') {
         const path = window.location.pathname;
-        const allowed =
+        let allowed =
             path === '/admin' ||
             path === '/admin/dashboard' ||
-            path === '/admin/e-musrenbang' ||
-            path.startsWith('/admin/e-musrenbang/');
+            path === '/admin/profil' ||
+            path === '/admin/pengaturan-akun' ||
+            path === '/admin/ticket' ||
+            path.startsWith('/admin/ticket/');
+        if (role === 'pengelola_sppg') {
+            allowed = allowed || path === '/admin/audit-sppg' || path.startsWith('/admin/audit-sppg/');
+        } else if (role === 'admin_kecamatan') {
+            allowed =
+                allowed ||
+                path === '/admin/e-musrenbang' ||
+                path.startsWith('/admin/e-musrenbang/') ||
+                path === '/admin/audit-sppg' ||
+                path.startsWith('/admin/audit-sppg/') ||
+                path === '/admin/pengguna' ||
+                path.startsWith('/admin/pengguna/') ||
+                path === '/admin/identitas-operator' ||
+                path.startsWith('/admin/identitas-operator/');
+        } else if (role === 'admin_pekon') {
+            allowed = allowed || path === '/admin/e-musrenbang' || path.startsWith('/admin/e-musrenbang/');
+        }
         if (!allowed) {
             notify.error('Akses Ditolak (403)', 'Anda tidak memiliki hak akses ke halaman tersebut.');
             router.visit('/admin/dashboard', { replace: true });
@@ -508,7 +658,7 @@ onUnmounted(() => {
                     <span>Dashboard</span>
                 </Link>
 
-                <div v-for="group in navGroups" :key="`mobile-${group.id}`" class="space-y-0.5">
+                <div v-for="group in visibleNavGroups" :key="`mobile-${group.id}`" class="space-y-0.5">
                     <button
                         type="button"
                         class="w-full flex items-center justify-between px-3 py-2.5 rounded-md text-xs font-semibold text-emerald-50/90 hover:bg-white/10 transition-colors cursor-pointer"
@@ -625,8 +775,14 @@ onUnmounted(() => {
                         </span>
 
                         <!-- Circle Profile Avatar -->
-                        <span class="relative w-10 h-10 rounded-full bg-[#024425] hover:bg-[#006c3a] text-white font-extrabold text-xs flex items-center justify-center ring-2 ring-emerald-700/20 transition-colors shadow-xs">
-                            {{ userInitials }}
+                        <span class="relative w-10 h-10 rounded-full bg-[#024425] hover:bg-[#006c3a] text-white font-extrabold text-xs flex items-center justify-center ring-2 ring-emerald-700/20 transition-colors shadow-xs overflow-hidden">
+                            <img
+                                v-if="authUser?.avatar_path"
+                                :src="authUser.avatar_path"
+                                :alt="authUser?.name || 'Profil'"
+                                class="w-full h-full object-cover"
+                            />
+                            <span v-else>{{ userInitials }}</span>
                             <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 ring-2 ring-white" />
                         </span>
                     </button>
@@ -657,25 +813,25 @@ onUnmounted(() => {
 
                             <!-- Menu Items -->
                             <div class="py-1">
-                                <button
-                                    type="button"
+                                <Link
+                                    href="/admin/profil"
                                     role="menuitem"
                                     class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-[#024425] transition-colors cursor-pointer text-left"
-                                    @click="handleProfileAction('Profil Administrator')"
+                                    @click="isProfileMenuOpen = false"
                                 >
                                     <User class="w-4 h-4 text-[#006c3a]" />
                                     <span>Profil</span>
-                                </button>
+                                </Link>
 
-                                <button
-                                    type="button"
+                                <Link
+                                    href="/admin/pengaturan-akun"
                                     role="menuitem"
                                     class="w-full flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-[#024425] transition-colors cursor-pointer text-left"
-                                    @click="handleProfileAction('Pengaturan Akun')"
+                                    @click="isProfileMenuOpen = false"
                                 >
                                     <Settings class="w-4 h-4 text-[#006c3a]" />
                                     <span>Pengaturan Akun</span>
-                                </button>
+                                </Link>
                             </div>
 
                             <div class="border-t border-slate-100 pt-1">
@@ -732,15 +888,81 @@ onUnmounted(() => {
                 </div>
             </main>
 
-            <!-- ADMIN FOOTER WITH OFFICIAL CREDIT -->
+            <!-- ADMIN FOOTER WITH DYNAMIC COPYRIGHT FROM /admin/beranda/footer -->
             <footer class="bg-white border-t border-slate-200/80 px-4 sm:px-6 lg:px-8 py-4 mt-auto">
                 <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-                    <span>© {{ new Date().getFullYear() }} BAPPERIDA Kabupaten Pringsewu</span>
+                    <span>Portal Sistem Informasi BAPPERIDA Kabupaten Pringsewu</span>
                     <span class="font-bold text-[#024425]">
-                        Development By BAPPERIDA Kab. Pringsewu
+                        {{ footerCopyright }}
                     </span>
                 </div>
             </footer>
         </div>
+
+        <!-- POPUP AJAKAN LENGKAPI NOMOR TELEPON / WHATSAPP AKTIF (KHUSUS KECAMATAN, PEKON & SPPG) -->
+        <Teleport to="body">
+            <div
+                v-if="showPhonePrompt"
+                class="fixed inset-0 z-[120] bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+                <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+                    <div class="relative px-5 py-4 bg-[#024425] text-white flex items-center justify-between gap-3 overflow-hidden">
+                        <img
+                            src="/images/backgrounds/modal_header_tapis_gajah.jpg"
+                            alt=""
+                            aria-hidden="true"
+                            class="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
+                        />
+                        <div class="relative z-10 flex items-center gap-2.5">
+                            <div class="w-9 h-9 rounded-lg bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                                <PhoneCall class="w-4 h-4 text-emerald-200" />
+                            </div>
+                            <div>
+                                <h3 class="text-sm font-extrabold">Lengkapi Nomor WhatsApp Aktif</h3>
+                                <p class="text-[11px] text-emerald-200">Identitas Operator BAPPERIDA Kab. Pringsewu</p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            aria-label="Tutup pengingat"
+                            class="relative z-10 p-1.5 rounded-lg bg-black/25 hover:bg-black/45 text-white cursor-pointer"
+                            @click="dismissPhonePrompt"
+                        >
+                            <X class="w-4 h-4" />
+                        </button>
+                    </div>
+
+                    <div class="p-5 space-y-3 text-xs text-slate-600 leading-relaxed">
+                        <p>
+                            Halo <strong class="text-slate-900">{{ authUser?.name }}</strong>, profil akun Anda belum mencantumkan <strong>Nomor Telepon / WhatsApp Aktif</strong>.
+                        </p>
+                        <p>
+                            Mohon lengkapi nomor WhatsApp aktif Anda pada halaman <strong>Profil Akun</strong> agar tim Kecamatan dan BAPPERIDA Kabupaten Pringsewu dapat berkoordinasi dengan cepat terkait E-Musrenbang maupun Audit SPPG (MBG).
+                        </p>
+                        <p class="text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                            Notifikasi ini otomatis tidak akan muncul lagi setelah Anda menyimpan nomor WhatsApp di halaman Profil.
+                        </p>
+                    </div>
+
+                    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                        <button
+                            type="button"
+                            class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+                            @click="dismissPhonePrompt"
+                        >
+                            Nanti Saja
+                        </button>
+                        <Link
+                            href="/admin/profil"
+                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#024425] hover:bg-[#006c3a] text-white text-xs font-bold transition-colors"
+                            @click="showPhonePrompt = false"
+                        >
+                            <PhoneCall class="w-3.5 h-3.5" />
+                            <span>Lengkapi Sekarang</span>
+                        </Link>
+                    </div>
+                </div>
+            </div>
+        </Teleport>
     </div>
 </template>

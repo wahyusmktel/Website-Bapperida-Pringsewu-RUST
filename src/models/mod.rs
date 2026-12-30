@@ -27,7 +27,9 @@ mod search_log;
 mod shortcut_menu;
 mod site_setting;
 mod spm;
+mod sppg_audit;
 mod stunting;
+mod support_ticket;
 mod user;
 mod vision_mission;
 
@@ -60,6 +62,8 @@ pub use search_log::SearchLog;
 pub use shortcut_menu::ShortcutMenu;
 pub use site_setting::SiteSetting;
 pub use spm::{SpmMedia, SpmSector, SpmTrend};
+pub use sppg_audit::{SppgAudit, SppgIndicators, SppgScoreBreakdown, calculate_bgn_scores};
 pub use stunting::{StuntingAction, StuntingTrend};
+pub use support_ticket::{SupportTicket, SupportTicketMessage};
 pub use user::{User, UserFactory};
 pub use vision_mission::VisionMission;
