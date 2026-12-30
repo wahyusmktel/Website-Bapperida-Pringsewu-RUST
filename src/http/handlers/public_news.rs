@@ -424,6 +424,7 @@ pub async fn store_comment(
     }
 
     // Layer 4: Active WAF Payload Inspection (XSS / Script / SQLi / SSTI Blocking)
+    // + Anti-Spam Filter (Judi Online, Obat Kuat, Konten Dewasa & Spam Tautan Eksternal)
     for (field_label, val) in [
         ("author_name", form.author_name.as_str()),
         ("author_email", form.author_email.as_deref().unwrap_or("")),
@@ -435,6 +436,13 @@ pub async fn store_comment(
                 invalid!(author_name => "Input ditolak oleh sistem keamanan karena mengandung pola skrip atau karakter berbahaya.");
             }
             invalid!(body => "Komentar ditolak oleh sistem keamanan karena mengandung kode skrip atau karakter berbahaya. Gunakan teks biasa saja.");
+        }
+        if let Some(spam_cat) = security::detect_spam_or_prohibited_content(val, true) {
+            security::record_blocked_attack(&request, "komentar_berita", spam_cat, val).await;
+            if field_label == "author_name" {
+                invalid!(author_name => "Nama ditolak oleh sistem anti-spam karena mengandung konten terlarang atau promosi tautan.");
+            }
+            invalid!(body => "Komentar ditolak otomatis oleh sistem anti-spam (konten judi online, obat terlarang, konten dewasa, atau tautan promosi tidak diperbolehkan).");
         }
     }
 
@@ -486,37 +494,4 @@ pub async fn store_comment(
 
     Ok(Redirect::to(format!("/berita/{}", article.slug))
         .with("status", "Komentar Anda berhasil dikirim dan sedang menunggu moderasi administrator."))
-}
-
-fn sanitize_plain(raw: &str, max_len: usize) -> String {
-    let mut out = String::with_capacity(raw.len());
-    let mut in_tag = false;
-    for ch in raw.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag && !ch.is_control() => out.push(ch),
-            _ => {}
-        }
-    }
-    out.split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(max_len)
-        .collect()
-}
-
-fn sanitize_body(raw: &str, max_len: usize) -> String {
-    let mut out = String::with_capacity(raw.len());
-    let mut in_tag = false;
-    for ch in raw.chars() {
-        match ch {
-            '<' => in_tag = true,
-            '>' => in_tag = false,
-            _ if !in_tag && (!ch.is_control() || ch == '\n') => out.push(ch),
-            _ => {}
-        }
-    }
-    out.trim().chars().take(max_len).collect()
 }

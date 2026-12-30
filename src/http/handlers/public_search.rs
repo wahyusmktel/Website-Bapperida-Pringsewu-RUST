@@ -81,6 +81,12 @@ async fn record_search_audit(request: &Request, query: &str, results_count: usiz
     });
     let device = detect_device_type(ua_opt.as_deref().unwrap_or(""));
 
+    // Jangan simpan query spam judol/obat kuat ke analitik pencarian publik, catat ke Audit Keamanan
+    if let Some(spam_cat) = security::detect_spam_or_prohibited_content(query, false) {
+        security::record_blocked_attack(request, "pencarian_publik", spam_cat, query).await;
+        return;
+    }
+
     SearchLog::record(
         query,
         results_count,

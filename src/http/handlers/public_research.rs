@@ -205,23 +205,3 @@ fn normalize_submission_type(raw: &str) -> &'static str {
         _ => "inovasi_daerah",
     }
 }
-
-fn sanitize(raw: &str, max_len: usize) -> String {
-    raw.chars()
-        .filter(|c| !matches!(c, '<' | '>' | '\0') && !c.is_control())
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(max_len)
-        .collect()
-}
-
-fn sanitize_body(raw: &str) -> String {
-    raw.replace('\0', "")
-        .replace('<', "")
-        .replace('>', "")
-        .trim()
-        .to_owned()
-}

@@ -132,7 +132,7 @@ pub async fn store(req: ValidRequest<PublicIkmSurveyInput>) -> laravel::Result<R
         ));
     }
 
-    // Active WAF Payload Inspection (XSS / Script / SQLi / SSTI Blocking)
+    // Active WAF Payload Inspection (XSS / Script / SQLi / SSTI Blocking) + Anti-Spam
     for val in [
         form.respondent_name.as_str(),
         form.occupation.as_str(),
@@ -143,6 +143,12 @@ pub async fn store(req: ValidRequest<PublicIkmSurveyInput>) -> laravel::Result<R
             security::record_blocked_attack(&request, "survei_ikm", attack, val).await;
             laravel::validation::invalid!(
                 feedback => "Masukan ditolak oleh sistem keamanan karena mengandung kode skrip atau karakter berbahaya. Mohon tulis menggunakan teks biasa."
+            );
+        }
+        if let Some(spam_cat) = security::detect_spam_or_prohibited_content(val, true) {
+            security::record_blocked_attack(&request, "survei_ikm", spam_cat, val).await;
+            laravel::validation::invalid!(
+                feedback => "Masukan ditolak otomatis oleh sistem anti-spam karena mengandung konten terlarang atau tautan promosi."
             );
         }
     }
@@ -308,26 +314,4 @@ pub fn compute_summary(rows: &[IkmResponse]) -> serde_json::Value {
         "by_service": by_service,
         "by_gender": { "L": male, "P": female },
     })
-}
-
-fn sanitize(raw: &str, max_len: usize) -> String {
-    raw.chars()
-        .filter(|c| !matches!(c, '<' | '>' | '\0') && !c.is_control())
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-        .take(max_len)
-        .collect()
-}
-
-fn sanitize_body(raw: &str, max_len: usize) -> String {
-    raw.replace('\0', "")
-        .replace('<', "")
-        .replace('>', "")
-        .trim()
-        .chars()
-        .take(max_len)
-        .collect()
 }

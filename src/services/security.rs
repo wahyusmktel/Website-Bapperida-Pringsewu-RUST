@@ -48,7 +48,29 @@ pub fn detect_malicious_payload(input: &str) -> Option<&'static str> {
         "document.cookie",
         "document.write",
         "document.domain",
+        "document.queryselector",
+        "document.getelementby",
+        "document.createelement",
+        "document.body",
+        "document.head",
         "window.location",
+        "window.open(",
+        "dispatchevent(",
+        "addeventlistener(",
+        "console.log(",
+        "console.error(",
+        "console.warn(",
+        "localstorage.",
+        "sessionstorage.",
+        "xmlhttprequest",
+        "fetch(",
+        "innerhtml",
+        "outerhtml",
+        "insertadjacenthtml",
+        "settimeout(",
+        "setinterval(",
+        "newfunction(",
+        "newevent(",
         "eval(",
         "alert(",
         "prompt(",
@@ -113,6 +135,231 @@ pub fn detect_malicious_payload(input: &str) -> Option<&'static str> {
     for pat in INJECTION_PATTERNS {
         if lowered.contains(pat) || compact.contains(pat) {
             return Some("Template / Command Injection");
+        }
+    }
+
+    None
+}
+
+/// Deteksi aktif spam komentar/konten terlarang khas portal pemerintahan Indonesia:
+/// 1. Judi Online (Judol / Slot Gacor / Togel / Casino) — termasuk obfuskasi leetspeak & spasi/titik
+/// 2. Obat Kuat, Produk Dewasa, Obat Aborsi & Konten Pornografi
+/// 3. Pinjol Ilegal & Spam Tautan Promosi Eksternal
+pub fn detect_spam_or_prohibited_content(
+    input: &str,
+    block_external_links: bool,
+) -> Option<&'static str> {
+    if input.trim().is_empty() {
+        return None;
+    }
+
+    let lowered = input.replace('\0', "").to_ascii_lowercase();
+
+    // Normalisasi leetspeak (0->o, 1->i, 3->e, 4->a, 5->s, 7->t, @->a, $->s)
+    let leet_decoded: String = lowered
+        .chars()
+        .map(|c| match c {
+            '0' => 'o',
+            '1' => 'i',
+            '3' => 'e',
+            '4' => 'a',
+            '5' => 's',
+            '7' => 't',
+            '@' => 'a',
+            '$' => 's',
+            _ => c,
+        })
+        .collect();
+
+    // Hapus semua pemisah (spasi, titik, strip, underscore) untuk menangkap obfuskasi seperti "s.l.o.t g-a-c-o-r"
+    let compact_alpha: String = leet_decoded
+        .chars()
+        .filter(|c| c.is_ascii_alphabetic())
+        .collect();
+
+    let compact_alnum: String = lowered
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+
+    // 1. Spam Judi Online (Judol / Slot / Togel / Casino)
+    const JUDOL_PATTERNS: &[&str] = &[
+        "slotgacor",
+        "gacor",
+        "maxwin",
+        "judol",
+        "judionline",
+        "situsjudi",
+        "bandartogel",
+        "togelonline",
+        "togelhongkong",
+        "togelsingapore",
+        "togelsydney",
+        "keluarantogel",
+        "prediksitogel",
+        "situsgacor",
+        "situsslot",
+        "agengacor",
+        "agenslot",
+        "bonusnewmember",
+        "depositpulsa",
+        "tanpapotongan",
+        "rtplive",
+        "rtpslot",
+        "bocoranrtp",
+        "polagacor",
+        "polazeus",
+        "kakekzeus",
+        "olympusmaxwin",
+        "pragmaticplay",
+        "pgsoft",
+        "mahjongways",
+        "scatterhitam",
+        "linkalternatif",
+        "sabungayam",
+        "casinoonline",
+        "livecasino",
+        "pokeronline",
+        "sbobet",
+        "mixparlay",
+        "taruhanbola",
+        "judibola",
+        "jackpotbesar",
+        "antirungkad",
+        "rungkad",
+        "daftarvip",
+        "slotonline",
+        "mainkansekarang",
+        "wdcepat",
+        "pastibayar",
+    ];
+    for pat in JUDOL_PATTERNS {
+        if compact_alpha.contains(pat) {
+            return Some("Spam Judi Online (Judol / Slot / Togel)");
+        }
+    }
+
+    const JUDOL_BRAND_NUMS: &[&str] = &[
+        "slot88", "slot77", "slot777", "slot138", "slot303", "gacor88", "gacor77",
+        "gacor138", "gacor303", "zeus138", "zeus88", "hoki88", "cuan88", "jp88",
+        "depo5k", "depo10k", "depo20k", "depo25k", "toto88", "toto4d", "togel4d",
+    ];
+    for pat in JUDOL_BRAND_NUMS {
+        if compact_alnum.contains(pat) {
+            return Some("Spam Judi Online (Judol / Slot / Togel)");
+        }
+    }
+
+    // 2. Spam Obat Kuat, Obat Aborsi, Situs & Konten Pornografi
+    const ADULT_DRUG_PATTERNS: &[&str] = &[
+        "obatkuat",
+        "jualobatkuat",
+        "obattahanlama",
+        "pembesarpenis",
+        "pembesaralatvital",
+        "alatvital",
+        "viagra",
+        "cialis",
+        "hammerofthor",
+        "vimax",
+        "titangel",
+        "klgpil",
+        "obatperangsang",
+        "obatbius",
+        "obattidur",
+        "obataborsi",
+        "cytotec",
+        "gastrul",
+        "penggugurkandungan",
+        "ejakulasidini",
+        // Situs & konten pornografi / dewasa
+        "videoporno",
+        "situsporno",
+        "filmporno",
+        "pornografi",
+        "pornhub",
+        "xvideos",
+        "xnxx",
+        "xhamster",
+        "redtube",
+        "youporn",
+        "onlyfans",
+        "chaturbate",
+        "stripchat",
+        "bongacams",
+        "livejasmin",
+        "javhd",
+        "javsubindo",
+        "nontonbokep",
+        "bokepindo",
+        "bokepjepang",
+        "bokepbarat",
+        "bokepviral",
+        "bokep",
+        "simontok",
+        "nekopoi",
+        "hentai",
+        "sexvideo",
+        "sextape",
+        "ngentot",
+        "memek",
+        "kontol",
+        "bugil",
+        "telanjang",
+        "openbo",
+        "cewekbo",
+        "jasavcs",
+        "vcsbugil",
+        "pijatplus",
+    ];
+    for pat in ADULT_DRUG_PATTERNS {
+        if compact_alpha.contains(pat) {
+            return Some("Spam Obat Kuat / Situs Pornografi / Konten Dewasa");
+        }
+    }
+
+    const ADULT_DOMAIN_MARKERS: &[&str] = &[".xxx", ".porn", ".sex", ".adult", ".cam/"];
+    for marker in ADULT_DOMAIN_MARKERS {
+        if lowered.contains(marker) {
+            return Some("Spam Situs Pornografi / Konten Dewasa");
+        }
+    }
+
+    // 3. Pinjol Ilegal & Spam Promosi Tautan Eksternal
+    const ILLEGAL_PROMO_PATTERNS: &[&str] = &[
+        "pinjolilegal",
+        "jokipinjol",
+        "galbaypinjol",
+        "hackslot",
+        "jasawebsitejudi",
+        "backlinkjudi",
+    ];
+    for pat in ILLEGAL_PROMO_PATTERNS {
+        if compact_alpha.contains(pat) {
+            return Some("Spam Promosi Ilegal");
+        }
+    }
+
+    if block_external_links {
+        const SPAM_LINK_MARKERS: &[&str] = &[
+            "http://",
+            "https://",
+            "www.",
+            "bit.ly/",
+            "tinyurl.com/",
+            "s.id/",
+            "t.me/",
+            "wa.me/",
+            ".xyz/",
+            ".vip/",
+            ".bet/",
+            ".casino",
+            ".top/",
+        ];
+        for marker in SPAM_LINK_MARKERS {
+            if lowered.contains(marker) {
+                return Some("Spam Tautan Eksternal Tidak Diizinkan");
+            }
         }
     }
 

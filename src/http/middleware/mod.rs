@@ -15,6 +15,10 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
     let mut response = next.run(request).await;
     let headers = response.headers_mut();
 
+    let is_prod = std::env::var("APP_ENV")
+        .map(|v| v.eq_ignore_ascii_case("production"))
+        .unwrap_or(false);
+
     headers.insert(header::X_FRAME_OPTIONS, "SAMEORIGIN".parse().unwrap());
     headers.insert(header::X_CONTENT_TYPE_OPTIONS, "nosniff".parse().unwrap());
     headers.insert(
@@ -35,6 +39,54 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
         header::HeaderName::from_static("cross-origin-opener-policy"),
         "same-origin".parse().unwrap(),
     );
+
+    let allowed_frames = "'self' https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com https://instagram.com https://www.tiktok.com https://tiktok.com https://www.facebook.com https://web.facebook.com https://platform.twitter.com https://twitframe.com https://drive.google.com https://docs.google.com https://www.google.com https://maps.google.com";
+
+    let csp = if is_prod {
+        format!(
+            "default-src 'self'; \
+             script-src 'self' 'unsafe-inline' 'unsafe-eval'; \
+             style-src 'self' 'unsafe-inline' https://fonts.bunny.net https://unpkg.com; \
+             font-src 'self' data: https://fonts.bunny.net; \
+             img-src 'self' data: blob: https:; \
+             media-src 'self' blob: https:; \
+             frame-src {allowed_frames}; \
+             connect-src 'self' https:; \
+             object-src 'none'; \
+             base-uri 'self'; \
+             form-action 'self'; \
+             frame-ancestors 'self'; \
+             upgrade-insecure-requests"
+        )
+    } else {
+        format!(
+            "default-src 'self'; \
+             script-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:5173 http://127.0.0.1:5173; \
+             style-src 'self' 'unsafe-inline' https://fonts.bunny.net https://unpkg.com http://localhost:5173 http://127.0.0.1:5173; \
+             font-src 'self' data: https://fonts.bunny.net; \
+             img-src 'self' data: blob: https: http://localhost:5173 http://127.0.0.1:5173; \
+             media-src 'self' blob: https:; \
+             frame-src {allowed_frames}; \
+             connect-src 'self' https: http://localhost:5173 http://127.0.0.1:5173 ws://localhost:5173 ws://127.0.0.1:5173; \
+             object-src 'none'; \
+             base-uri 'self'; \
+             form-action 'self'; \
+             frame-ancestors 'self'"
+        )
+    };
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        csp.parse().unwrap(),
+    );
+
+    if is_prod {
+        headers.insert(
+            header::STRICT_TRANSPORT_SECURITY,
+            "max-age=31536000; includeSubDomains; preload"
+                .parse()
+                .unwrap(),
+        );
+    }
 
     response
 }

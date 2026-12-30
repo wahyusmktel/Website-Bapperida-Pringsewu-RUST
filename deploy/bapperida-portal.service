@@ -1,0 +1,25 @@
+[Unit]
+Description=Portal Resmi BAPPERIDA Kabupaten Pringsewu (Laravel Rust / Axum)
+After=network-online.target mariadb.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/web-bapperida-rust
+EnvironmentFile=/var/www/web-bapperida-rust/.env
+ExecStart=/var/www/web-bapperida-rust/target/release/web-bapperida-rust serve --host 127.0.0.1 --port 8001
+Restart=always
+RestartSec=3
+LimitNOFILE=65535
+
+# Systemd Hardening (Standar Keamanan Pemerintah)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/www/web-bapperida-rust/public/uploads /var/www/web-bapperida-rust/storage
+
+[Install]
+WantedBy=multi-user.target
