@@ -291,7 +291,6 @@ const submit = () => {
                 <div class="lg:col-span-5 bg-white rounded-md border border-slate-200/90 shadow-2xs p-5 space-y-4">
                     <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
                         <div class="flex items-center gap-1.5 text-[#024425]">
-                            <Sparkles class="w-4 h-4 text-[#006c3a]" />
                             <h3 class="text-xs font-extrabold uppercase tracking-wider">Pratinjau Langsung (Live)</h3>
                         </div>
                         <button

@@ -240,20 +240,11 @@ const filteredPartnerships = computed(() => {
             />
             <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div class="space-y-2.5 max-w-2xl">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[#006c3a]">
-                            <Globe class="w-3.5 h-3.5" />
-                            <span>Tujuan Pembangunan Berkelanjutan (TPB)</span>
-                        </span>
-                        <span class="px-2 py-0.5 rounded-xs bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-[#024425]">
-                            Perbup Pringsewu No. 23 Tahun 2022
-                        </span>
-                    </div>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-[#024425] tracking-tight leading-tight">
                         SDGs Daerah Kabupaten Pringsewu
                     </h1>
                     <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                        Pemantauan pencapaian 17 Tujuan Pembangunan Berkelanjutan (Sustainable Development Goals) dalam kerangka Rencana Aksi Daerah (RAD) TPB Kabupaten Pringsewu lintas 4 pilar pembangunan.
+                        Pemantauan pencapaian Tujuan Pembangunan Berkelanjutan (Sustainable Development Goals).
                     </p>
                 </div>
 
@@ -804,7 +795,7 @@ const filteredPartnerships = computed(() => {
                                     </p>
                                 </div>
                                 <Link
-                                    href="/layanan"
+                                    href="/profil/kontak"
                                     class="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[#024425] hover:bg-[#006c3a] text-white text-xs font-bold shrink-0 self-start sm:self-auto"
                                 >
                                     <span>Hubungi Tim SDGs</span>

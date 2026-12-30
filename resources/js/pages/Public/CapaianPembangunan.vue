@@ -292,10 +292,6 @@ const sectionBadgeLabel = (sec: string): string => {
             />
             <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div class="space-y-2.5 max-w-3xl">
-                    <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#006c3a]">
-                        <span class="w-5 h-[2px] bg-[#006c3a]" aria-hidden="true" />
-                        <span>Dashboard Kinerja Pembangunan • Tahun {{ latestYear }}</span>
-                    </span>
                     <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#024425] tracking-tight leading-tight">
                         Capaian Pembangunan Kabupaten Pringsewu
                     </h1>

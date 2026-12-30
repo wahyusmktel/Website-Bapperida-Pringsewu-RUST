@@ -269,18 +269,6 @@ const openSubmitForm = (type: 'kompetisi_inovasi' | 'inovasi_daerah' | 'usulan_r
             />
             <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div class="space-y-2.5 max-w-2xl">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[#006c3a]">
-                            <FlaskConical class="w-3.5 h-3.5" />
-                            <span>Bidang Riset dan Inovasi Daerah (RIDA)</span>
-                        </span>
-                        <span
-                            v-if="showInnovationSubmission"
-                            class="px-2 py-0.5 rounded-xs bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-[#024425]"
-                        >
-                            Pengajuan Inovasi &amp; Lomba Dibuka
-                        </span>
-                    </div>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-[#024425] tracking-tight leading-tight">
                         Riset, Kelitbangan &amp; Inovasi Kabupaten Pringsewu
                     </h1>

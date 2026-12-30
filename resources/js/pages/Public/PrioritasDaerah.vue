@@ -119,10 +119,6 @@ const resolveIcon = (key: string) => {
             />
             <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div class="space-y-2.5 max-w-3xl">
-                    <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#006c3a]">
-                        <Compass class="w-3.5 h-3.5" />
-                        <span>Arah Kebijakan {{ activePeriod }}</span>
-                    </span>
                     <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#024425] tracking-tight leading-tight">
                         Prioritas Daerah Kabupaten Pringsewu
                     </h1>

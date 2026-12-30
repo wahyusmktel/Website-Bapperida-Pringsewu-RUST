@@ -31,11 +31,21 @@ interface OrgNodeItem {
     is_active: boolean;
 }
 
-interface Props {
-    nodes: OrgNodeItem[];
+interface EmployeeOption {
+    id: string;
+    name: string;
+    nip: string | null;
+    rank_grade: string;
+    position: string;
+    category: string;
 }
 
-defineProps<Props>();
+interface Props {
+    nodes: OrgNodeItem[];
+    employees: EmployeeOption[];
+}
+
+const props = defineProps<Props>();
 
 const breadcrumbs: BreadcrumbItem[] = [
     { label: 'Admin', href: '/admin/dashboard' },
@@ -52,6 +62,7 @@ const levelLabels: Record<string, string> = {
 
 const editingId = ref<string | null>(null);
 const showForm = ref(false);
+const selectedEmployeeId = ref<string>('');
 
 const form = useForm({
     unit_code: '',
@@ -66,8 +77,17 @@ const form = useForm({
     is_active: true,
 });
 
+const onSelectEmployee = () => {
+    const emp = props.employees.find((e) => e.id === selectedEmployeeId.value);
+    if (!emp) return;
+    form.official_name = emp.name;
+    form.position_title = emp.position;
+    form.nip = emp.nip || '';
+};
+
 const openCreate = () => {
     editingId.value = null;
+    selectedEmployeeId.value = '';
     form.reset();
     form.level_type = 'bidang';
     form.has_functional_group = true;
@@ -78,12 +98,16 @@ const openCreate = () => {
 
 const openEdit = (item: OrgNodeItem) => {
     editingId.value = item.id;
+    const matched = props.employees.find(
+        (e) => e.name.trim().toLowerCase() === item.official_name.trim().toLowerCase()
+    );
+    selectedEmployeeId.value = matched?.id || '';
     form.unit_code = item.unit_code;
     form.level_type = item.level_type;
     form.position_title = item.position_title;
     form.full_unit_name = item.full_unit_name;
     form.official_name = item.official_name;
-    form.nip = item.nip;
+    form.nip = matched?.nip || item.nip || '';
     form.is_functional = item.is_functional;
     form.has_functional_group = item.has_functional_group;
     form.sort_order = item.sort_order;
@@ -197,6 +221,25 @@ const deleteItem = async (item: OrgNodeItem) => {
                 </div>
 
                 <form @submit.prevent="submit" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="md:col-span-2 bg-emerald-50/70 border border-emerald-200/80 rounded-md p-3.5">
+                        <label class="block text-xs font-extrabold text-[#024425] mb-1">
+                            Pilih Pegawai dari Data Statistik Pegawai
+                        </label>
+                        <select
+                            v-model="selectedEmployeeId"
+                            @change="onSelectEmployee"
+                            class="w-full px-3 py-2.5 rounded-md border border-emerald-300 bg-white text-xs font-semibold text-slate-800 outline-none focus:border-[#006c3a] cursor-pointer"
+                        >
+                            <option value="">-- Pilih Pegawai untuk Mengisi Otomatis Nama, Jabatan &amp; NIP --</option>
+                            <option v-for="emp in employees" :key="emp.id" :value="emp.id">
+                                {{ emp.name }} — {{ emp.position }}{{ emp.nip ? ` (NIP. ${emp.nip})` : '' }}
+                            </option>
+                        </select>
+                        <p class="mt-1.5 text-[11px] text-slate-600">
+                            Sumber data terhubung langsung ke menu <strong class="text-[#024425]">Statistik Pegawai</strong> agar tidak perlu input ganda. Kelola NIP pegawai di halaman Statistik Pegawai.
+                        </p>
+                    </div>
+
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Kode Unit *</label>
                         <input v-model="form.unit_code" type="text" required placeholder="Contoh: KABAN / PPE / IPW / UMPEG" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-mono font-bold uppercase outline-none focus:border-[#006c3a]" />
@@ -212,7 +255,7 @@ const deleteItem = async (item: OrgNodeItem) => {
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Label Jabatan pada Bagan *</label>
-                        <input v-model="form.position_title" type="text" required placeholder="Contoh: KABID PPE / KASUBBAG UMPEG" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-bold outline-none focus:border-[#006c3a]" />
+                        <input v-model="form.position_title" type="text" required placeholder="Otomatis terisi dari pegawai terpilih atau sesuaikan..." class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-bold outline-none focus:border-[#006c3a]" />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap Unit Kerja / Bidang</label>
@@ -220,11 +263,17 @@ const deleteItem = async (item: OrgNodeItem) => {
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Nama Lengkap Pejabat *</label>
-                        <input v-model="form.official_name" type="text" required placeholder="Nama lengkap beserta gelar..." class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-bold outline-none focus:border-[#006c3a]" />
+                        <input v-model="form.official_name" type="text" required placeholder="Otomatis terisi setelah memilih pegawai..." class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-bold outline-none focus:border-[#006c3a]" />
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">NIP Pejabat</label>
-                        <input v-model="form.nip" type="text" placeholder="19850724 201001 2 016" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-mono outline-none focus:border-[#006c3a]" />
+                        <label class="block text-xs font-bold text-slate-700 mb-1">NIP Pejabat (Otomatis dari Statistik Pegawai)</label>
+                        <input
+                            v-model="form.nip"
+                            type="text"
+                            readonly
+                            placeholder="Otomatis tampil dari data Statistik Pegawai"
+                            class="w-full px-3 py-2.5 rounded-md border border-slate-200 bg-slate-100 text-slate-600 text-xs font-mono outline-none cursor-not-allowed"
+                        />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Urutan Tampil</label>

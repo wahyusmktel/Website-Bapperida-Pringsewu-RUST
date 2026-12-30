@@ -368,15 +368,11 @@ watch(activeSector, () => {
                 aria-hidden="true"
             />
             <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 space-y-2.5 max-w-4xl">
-                <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#006c3a]">
-                    <Sparkles class="w-3.5 h-3.5" />
-                    <span>Profil Keunggulan Wilayah &amp; Peluang Investasi</span>
-                </span>
                 <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#024425] tracking-tight leading-tight">
                     Potensi Daerah Kabupaten Pringsewu
                 </h1>
                 <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-3xl">
-                    Eksplorasi potensi unggulan berbasis data BPS dan profil wilayah Kabupaten Pringsewu: mulai dari lumbung pangan irigasi Way Sekampung, sentra perikanan budidaya air tawar terbesar Lampung, klaster 11.200+ UMKM, hingga destinasi wisata alam dan peluang investasi strategis.
+                    Eksplorasi potensi unggulan berbasis data BPS dan profil wilayah Kabupaten Pringsewu.
                 </p>
             </div>
         </section>

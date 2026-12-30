@@ -374,6 +374,7 @@ pub struct OrganizationNodeInput {
 
 pub async fn index_struktur() -> laravel::Result<Page> {
     OrganizationNode::seed_defaults_if_empty().await?;
+    Employee::seed_defaults_if_empty().await?;
     let nodes = OrganizationNode::query()
         .filter(OrganizationNode::deleted_at.is_null())
         .order_by(OrganizationNode::sort_order.asc())
@@ -381,10 +382,19 @@ pub async fn index_struktur() -> laravel::Result<Page> {
         .get()
         .await?;
 
+    let employees = Employee::query()
+        .filter(Employee::deleted_at.is_null())
+        .filter(Employee::is_active.eq(true))
+        .order_by(Employee::sort_order.asc())
+        .order_by(Employee::name.asc())
+        .get()
+        .await?;
+
     Ok(inertia::render(
         "Admin/Profile/StrukturOrganisasi",
         props! {
             nodes,
+            employees,
         },
     ))
 }
@@ -883,6 +893,8 @@ pub struct EmployeeInput {
     pub sort_order: i32,
     #[validate(required, min_length(2), max_length(160))]
     pub name: String,
+    #[serde(default)]
+    pub nip: Option<String>,
     #[validate(required, min_length(1), max_length(80))]
     pub rank_grade: String,
     #[validate(required, min_length(2), max_length(160))]
@@ -916,11 +928,17 @@ pub async fn store_employee(
 ) -> laravel::Result<Redirect> {
     let (form, request) = req.into_parts();
     let name = sanitize(&form.name, 160);
+    let nip_clean = form
+        .nip
+        .as_deref()
+        .map(|s| sanitize(s, 40))
+        .filter(|s| !s.is_empty());
     let cat = normalize_emp_category(&form.category);
 
     let created = create!(Employee {
         sort_order: form.sort_order.clamp(0, 9999),
         name: name.clone(),
+        nip: nip_clean,
         rank_grade: sanitize(&form.rank_grade, 80),
         position: sanitize(&form.position, 160),
         category: cat.to_owned(),
@@ -953,11 +971,17 @@ pub async fn update_employee(
     let (form, request) = req.into_parts();
     let id = employee.id;
     let name = sanitize(&form.name, 160);
+    let nip_clean = form
+        .nip
+        .as_deref()
+        .map(|s| sanitize(s, 40))
+        .filter(|s| !s.is_empty());
     let cat = normalize_emp_category(&form.category);
 
     update!(employee {
         sort_order: form.sort_order.clamp(0, 9999),
         name: name.clone(),
+        nip: nip_clean,
         rank_grade: sanitize(&form.rank_grade, 80),
         position: sanitize(&form.position, 160),
         category: cat.to_owned(),

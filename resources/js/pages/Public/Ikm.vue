@@ -254,20 +254,11 @@ const gradeScale = [
             />
             <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
                 <div class="space-y-2.5 max-w-2xl">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-[#006c3a]">
-                            <MessageSquareHeart class="w-3.5 h-3.5" />
-                            <span>Survei Kepuasan Masyarakat (SKM)</span>
-                        </span>
-                        <span class="px-2 py-0.5 rounded-xs bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-[#024425]">
-                            PermenPAN-RB No. 14 Tahun 2017
-                        </span>
-                    </div>
                     <h1 class="text-2xl sm:text-3xl font-extrabold text-[#024425] tracking-tight leading-tight">
                         Indeks Kepuasan Masyarakat (IKM) BAPPERIDA Kabupaten Pringsewu
                     </h1>
                     <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                        Transparansi pengukuran kualitas pelayanan publik berbasis 9 unsur standar nasional. Partisipasi Anda membantu kami menghadirkan pelayanan perencanaan, riset, dan informasi yang lebih cepat, ramah, dan akuntabel.
+                        Transparansi pengukuran kualitas pelayanan publik berbasis 9 unsur standar nasional sesuai dengan PermenPAN-RB No. 14 Tahun 2017. Partisipasi Anda membantu kami menghadirkan pelayanan perencanaan, riset, dan informasi yang lebih cepat, ramah, dan akuntabel.
                     </p>
                 </div>
 

@@ -22,6 +22,7 @@ interface EmployeeItem {
     id: string;
     sort_order: number;
     name: string;
+    nip: string | null;
     rank_grade: string;
     position: string;
     category: string;
@@ -48,6 +49,7 @@ const showForm = ref(false);
 const form = useForm({
     sort_order: props.employees.length + 1,
     name: '',
+    nip: '',
     rank_grade: '',
     position: '',
     category: 'Fungsional',
@@ -61,6 +63,7 @@ const filteredEmployees = computed(() => {
         const mQ =
             !q ||
             e.name.toLowerCase().includes(q) ||
+            (e.nip || '').toLowerCase().includes(q) ||
             e.rank_grade.toLowerCase().includes(q) ||
             e.position.toLowerCase().includes(q);
         return mCat && mQ;
@@ -71,6 +74,7 @@ const openCreate = () => {
     editingId.value = null;
     form.reset();
     form.sort_order = props.employees.length + 1;
+    form.nip = '';
     form.category = 'Fungsional';
     form.is_active = true;
     showForm.value = true;
@@ -81,6 +85,7 @@ const openEdit = (item: EmployeeItem) => {
     editingId.value = item.id;
     form.sort_order = item.sort_order;
     form.name = item.name;
+    form.nip = item.nip || '';
     form.rank_grade = item.rank_grade;
     form.position = item.position;
     form.category = item.category;
@@ -199,6 +204,10 @@ const deleteItem = async (item: EmployeeItem) => {
                         <input v-model="form.name" type="text" required placeholder="Contoh: Budi Santoso, S.Kom" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-bold outline-none focus:border-[#006c3a]" />
                     </div>
                     <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">NIP Pejabat / Pegawai</label>
+                        <input v-model="form.nip" type="text" maxlength="40" placeholder="Contoh: 19850724 201001 2 016" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-mono outline-none focus:border-[#006c3a]" />
+                    </div>
+                    <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Pangkat / Golongan *</label>
                         <input v-model="form.rank_grade" type="text" required placeholder="Contoh: Penata/ III.c atau IX" class="w-full px-3 py-2.5 rounded-md border border-slate-300 text-xs font-mono outline-none focus:border-[#006c3a]" />
                     </div>
@@ -270,8 +279,13 @@ const deleteItem = async (item: EmployeeItem) => {
                             <tr v-for="item in filteredEmployees" :key="item.id" class="hover:bg-slate-50/70">
                                 <td class="py-2.5 px-4 text-center font-mono font-bold text-slate-500">{{ item.sort_order }}</td>
                                 <td class="py-2.5 px-4 font-bold text-slate-900">
-                                    {{ item.name }}
-                                    <span v-if="!item.is_active" class="ml-1.5 px-1.5 py-0.5 rounded-xs bg-slate-100 text-slate-500 text-[9px] font-bold">Nonaktif</span>
+                                    <div>
+                                        {{ item.name }}
+                                        <span v-if="!item.is_active" class="ml-1.5 px-1.5 py-0.5 rounded-xs bg-slate-100 text-slate-500 text-[9px] font-bold">Nonaktif</span>
+                                    </div>
+                                    <div v-if="item.nip" class="text-[10px] font-mono font-medium text-slate-500 mt-0.5">
+                                        NIP. {{ item.nip }}
+                                    </div>
                                 </td>
                                 <td class="py-2.5 px-4 font-mono text-[11px] text-[#024425] font-semibold">{{ item.rank_grade }}</td>
                                 <td class="py-2.5 px-4 text-slate-700">{{ item.position }}</td>

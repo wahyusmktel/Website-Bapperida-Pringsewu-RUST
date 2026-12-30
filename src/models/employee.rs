@@ -8,6 +8,7 @@ pub struct Employee {
     #[default]
     pub sort_order: i32,
     pub name: String,
+    pub nip: Option<String>,
     pub rank_grade: String,
     pub position: String,
     pub category: String,
