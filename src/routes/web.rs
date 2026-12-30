@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::middleware::require_super_admin;
 use crate::http::handlers::{
     admin_account, admin_achievements, admin_agendas, admin_auth, admin_awards, admin_comments, admin_dashboard,
-    admin_data_popup, admin_documents, admin_footer, admin_gis, admin_hero_slides, admin_home_stats,
+    admin_data_popup, admin_documents, admin_footer, admin_gis, admin_header_theme, admin_hero_slides, admin_home_stats,
     admin_ikm, admin_layanan, admin_loader, admin_musrenbang,
     admin_national_priorities, admin_news, admin_podcasts, admin_potentials, admin_poverty,
     admin_priorities, admin_profile, admin_research, admin_running_texts, admin_sdgs,
@@ -239,6 +239,8 @@ pub fn routes(route: &mut Router) {
                 // Pengelolaan Beranda
                 route.get("/beranda/topbar", admin_topbar::edit);
                 route.put("/beranda/topbar", admin_topbar::update);
+                route.get("/beranda/header", admin_header_theme::edit);
+                route.post("/beranda/header", admin_header_theme::update_settings);
 
                 route.get("/beranda/loader", admin_loader::edit);
                 route.post("/beranda/loader", admin_loader::update_settings);

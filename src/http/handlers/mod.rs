@@ -9,6 +9,7 @@ pub mod admin_data_popup;
 pub mod admin_documents;
 pub mod admin_footer;
 pub mod admin_gis;
+pub mod admin_header_theme;
 pub mod admin_hero_slides;
 pub mod admin_home_stats;
 pub mod admin_ikm;

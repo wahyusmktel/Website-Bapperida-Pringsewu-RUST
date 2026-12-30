@@ -42,6 +42,8 @@ import {
 import { notify } from '@/lib/toast';
 import { activeLang, initLanguage, setLanguage } from '@/lib/i18n';
 import SiteLoader from '@/components/SiteLoader.vue';
+import HeaderThemeOrnaments from '@/components/HeaderThemeOrnaments.vue';
+import { getHeaderThemeStyle } from '@/lib/headerThemes';
 
 interface Props {
     title?: string;
@@ -333,16 +335,44 @@ const footerConfig = computed<FooterConfig>(() => {
                 : externalLinks.slice(0, 4).map((l) => ({ label: l.name, url: l.href, is_external: true })),
     };
 });
+
+interface ResolvedHeaderThemeShared {
+    theme_key?: string;
+    label?: string;
+    greeting?: string;
+    show_ornaments?: boolean;
+    source?: string;
+}
+
+const resolvedHeaderTheme = computed<ResolvedHeaderThemeShared>(() => {
+    return ((page.props as any)?.headerTheme as ResolvedHeaderThemeShared | undefined) || {
+        theme_key: 'default',
+        label: 'Standar Resmi BAPPERIDA',
+        greeting: '',
+        show_ornaments: false,
+        source: 'default',
+    };
+});
+
+const activeHeaderThemeStyle = computed(() =>
+    getHeaderThemeStyle(resolvedHeaderTheme.value.theme_key)
+);
+
+const effectiveTopbarBg = computed(() =>
+    resolvedHeaderTheme.value.theme_key && resolvedHeaderTheme.value.theme_key !== 'default'
+        ? activeHeaderThemeStyle.value.topbarBg
+        : topbarBgColor.value
+);
 </script>
 
 <template>
     <SiteLoader />
     <div class="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-teal-100 selection:text-teal-900 pb-16 md:pb-0">
-        <!-- Top Gov Bar (Dynamic from MariaDB) -->
+        <!-- Top Gov Bar (Dynamic from MariaDB + Seasonal Header Theme) -->
         <div
             v-if="showTopbar"
-            class="text-emerald-50 text-xs py-2.5 sm:py-3 px-4 sm:px-8 border-b border-emerald-900/80 transition-colors"
-            :style="{ backgroundColor: topbarBgColor }"
+            class="text-emerald-50 text-xs py-2.5 sm:py-3 px-4 sm:px-8 border-b border-black/15 transition-colors"
+            :style="{ backgroundColor: effectiveTopbarBg }"
         >
             <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
                 <!-- Left: Calendar Icon + Live Date & Time WIB -->
@@ -435,14 +465,20 @@ const footerConfig = computed<FooterConfig>(() => {
             </div>
         </div>
 
-        <!-- Sticky Header Navigation -->
+        <!-- Sticky Header Navigation (Mendukung Desain Hari Besar & Ornamen Halus) -->
         <header
             :class="[
-                isScrolled ? 'bg-white/95 backdrop-blur-md shadow-xs border-b border-slate-200/80 py-3' : 'bg-white border-b border-slate-100 py-4',
-                'sticky top-0 z-40 transition-all duration-200 px-4 sm:px-8',
+                activeHeaderThemeStyle.headerBg,
+                activeHeaderThemeStyle.headerBorder,
+                isScrolled ? 'backdrop-blur-md shadow-xs border-b py-3' : 'border-b py-4',
+                'sticky top-0 z-40 transition-all duration-200 px-4 sm:px-8 overflow-visible',
             ]"
         >
-            <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <HeaderThemeOrnaments
+                :theme-key="resolvedHeaderTheme.theme_key || 'default'"
+                :show-ornaments="Boolean(resolvedHeaderTheme.show_ornaments)"
+            />
+            <div class="relative z-10 max-w-7xl mx-auto flex items-center justify-between">
                 <!-- Logo & Identity -->
                 <Link href="/" class="flex items-center gap-3 group">
                     <img
@@ -873,6 +909,21 @@ const footerConfig = computed<FooterConfig>(() => {
                 </button>
             </div>
         </header>
+
+        <!-- Pita Ucapan Hari Besar (Hanya tampil saat Tema Event aktif manual atau sesuai jadwal WIB) -->
+        <div
+            v-if="resolvedHeaderTheme.theme_key && resolvedHeaderTheme.theme_key !== 'default' && resolvedHeaderTheme.greeting"
+            :class="[
+                activeHeaderThemeStyle.accentRibbonBg,
+                activeHeaderThemeStyle.accentRibbonText,
+                'px-4 sm:px-8 py-2 text-center text-[11px] sm:text-xs font-bold tracking-wide flex items-center justify-center gap-2 border-b border-black/10',
+            ]"
+            role="status"
+        >
+            <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: activeHeaderThemeStyle.accentDot }" />
+            <span>{{ resolvedHeaderTheme.greeting }}</span>
+            <span class="w-2 h-2 rounded-full shrink-0" :style="{ backgroundColor: activeHeaderThemeStyle.accentDot }" />
+        </div>
 
         <!-- Running Information Ticker Box (Dynamic from MariaDB) -->
         <div

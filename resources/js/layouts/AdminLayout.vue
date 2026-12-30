@@ -9,6 +9,7 @@ import {
     ChevronRight,
     Home,
     Globe,
+    Layers,
     Megaphone,
     Image as ImageIcon,
     LayoutGrid,
@@ -123,6 +124,7 @@ const navGroups: NavGroup[] = [
         icon: LayoutGrid,
         children: [
             { name: 'Topbar & Sosial Media', href: '/admin/beranda/topbar', icon: Globe },
+            { name: 'Header & Tema Event', href: '/admin/beranda/header', icon: Layers, badge: 'BARU' },
             { name: 'Teks Berjalan', href: '/admin/beranda/teks-berjalan', icon: Megaphone },
             { name: 'Hero Slider', href: '/admin/beranda/hero-slider', icon: ImageIcon },
             { name: 'Menu Shortcut (16 Ikon)', href: '/admin/beranda/shortcut', icon: LayoutGrid },

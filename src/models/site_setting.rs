@@ -60,6 +60,7 @@ pub struct SiteSetting {
     pub service_page_config_json: Option<String>,
     pub footer_config_json: Option<String>,
     pub home_stats_config_json: Option<String>,
+    pub header_theme_config_json: Option<String>,
     #[default]
     pub sppg_allow_kecamatan_edit: bool,
     pub created_by: Option<Uuid>,

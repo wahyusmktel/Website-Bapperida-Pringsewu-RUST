@@ -34,6 +34,11 @@ impl inertia::Middleware for HandleInertiaRequests {
             contact_setting.as_ref(),
         );
 
+        let header_theme =
+            crate::http::handlers::admin_header_theme::resolve_active_header_theme(
+                site_settings.as_ref(),
+            );
+
         let running_texts = RunningText::query()
             .filter(RunningText::deleted_at.is_null() & RunningText::is_active.eq(true))
             .order_by(RunningText::sort_order.asc())
@@ -47,6 +52,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             auth => props! { user },
             siteSettings => site_settings,
             footerConfig => footer_config,
+            headerTheme => header_theme,
             runningTexts => running_texts,
             status,
         })
